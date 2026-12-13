@@ -20,20 +20,20 @@ function ico(bufs){const n=bufs.length;const head=Buffer.alloc(6+16*n);head.writ
  // apple: full-bleed square (iOS rounds it)
  fs.writeFileSync(path.join(ROOT,'src/app/apple-icon.png'),await png(icon(0,1.0),180));
  // PWA / brand assets
- for (const n of [192,512,1024]) fs.writeFileSync(path.join(out,`abona-icon-${n}.png`),await png(icon(),n));
- fs.writeFileSync(path.join(out,'abona-icon.svg'),icon());
- fs.writeFileSync(path.join(out,'abona-icon-maskable-512.png'),await png(icon(0,0.8),512));
+ for (const n of [192,512,1024]) fs.writeFileSync(path.join(out,`alcorriente-icon-${n}.png`),await png(icon(),n));
+ fs.writeFileSync(path.join(out,'alcorriente-icon.svg'),icon());
+ fs.writeFileSync(path.join(out,'alcorriente-icon-maskable-512.png'),await png(icon(0,0.8),512));
  // mono glyph for UI
- fs.writeFileSync(path.join(out,'abona-mark-mono.svg'),`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${glyph(1.2,'currentColor')}</svg>`);
+ fs.writeFileSync(path.join(out,'alcorriente-mark-mono.svg'),`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${glyph(1.2,'currentColor')}</svg>`);
  // wordmark lockup (transparent bg)
- const lock=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 512"><g transform="translate(40 56) scale(0.78125)">${defs}<rect width="512" height="512" rx="114" fill="url(#g)"/><rect width="512" height="512" rx="114" fill="url(#h)"/>${glyph()}</g><text x="500" y="345" font-family="Segoe UI" font-weight="700" font-size="250" letter-spacing="-8" fill="#053321">Abona</text></svg>`;
- fs.writeFileSync(path.join(out,'abona-logo.svg'),lock);
- await sharp(Buffer.from(lock),{density:200}).resize(1400,512).png().toFile(path.join(out,'abona-logo.png'));
+ const lock=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2050 512"><g transform="translate(40 56) scale(0.78125)">${defs}<rect width="512" height="512" rx="114" fill="url(#g)"/><rect width="512" height="512" rx="114" fill="url(#h)"/>${glyph()}</g><text x="500" y="345" font-family="Segoe UI" font-weight="700" font-size="250" letter-spacing="-6" fill="#053321">Al Corriente</text></svg>`;
+ fs.writeFileSync(path.join(out,'alcorriente-logo.svg'),lock);
+ await sharp(Buffer.from(lock),{density:200}).resize(2050,512).png().toFile(path.join(out,'alcorriente-logo.png'));
  // Open Graph 1200x630
  const og=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">${defs}<rect width="1200" height="630" fill="#f6fef9"/><circle cx="1130" cy="40" r="260" fill="#d1fadf" opacity="0.7"/><circle cx="1040" cy="640" r="180" fill="#a6f4c5" opacity="0.45"/>
  <g transform="translate(80 110) scale(0.5)"><rect width="512" height="512" rx="114" fill="url(#g)"/><rect width="512" height="512" rx="114" fill="url(#h)"/>${glyph()}</g>
- <text x="370" y="262" font-family="Segoe UI" font-weight="700" font-size="150" letter-spacing="-5" fill="#053321">Abona</text>
- <text x="84" y="440" font-family="Segoe UI" font-weight="600" font-size="52" fill="#05603a">Tus abonos llegan solos por CoDi.</text>
+ <text x="370" y="262" font-family="Segoe UI" font-weight="700" font-size="128" letter-spacing="-4" fill="#053321">Al Corriente</text>
+ <text x="84" y="440" font-family="Segoe UI" font-weight="600" font-size="52" fill="#05603a">Tus abonos se cobran solos por CoDi.</text>
  <text x="84" y="510" font-family="Segoe UI" font-size="34" fill="#344054">El negocio y su cliente ven la misma cuenta. Sin intereses.</text></svg>`;
  await sharp(Buffer.from(og)).resize(1200,630).png().toFile(path.join(ROOT,'src/app/opengraph-image.png'));
  // preview sheet
@@ -43,7 +43,7 @@ function ico(bufs){const n=bufs.length;const head=Buffer.alloc(6+16*n);head.writ
   {input:await png(icon(),256),left:20,top:680},
   {input:await sharp(await png(fav,16)).resize(96,96,{kernel:'nearest'}).toBuffer(),left:300,top:680},
   {input:await png(fav,16),left:420,top:720},{input:await png(fav,32),left:460,top:712},
-  {input:await sharp(path.join(out,'abona-logo.png')).resize(700).toBuffer(),left:520,top:690},
+  {input:await sharp(path.join(out,'alcorriente-logo.png')).resize(700).toBuffer(),left:520,top:690},
   {input:path.join(ROOT,'src/app/apple-icon.png'),left:300,top:800},
  ]).png().toFile(path.join(__dirname,'preview.png'));
 })();

@@ -14,20 +14,20 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL ?? "https://abona-theta.vercel.app"),
-  applicationName: "Abona",
+  applicationName: "Al Corriente",
   openGraph: {
     type: "website",
     locale: "es_MX",
-    siteName: "Abona",
-    title: "Abona · Tus abonos llegan solos por CoDi",
+    siteName: "Al Corriente",
+    title: "Al Corriente · Tus abonos se cobran solos por CoDi",
     description: "El negocio y su cliente ven la misma cuenta. Cada abono es un CoDi con folio bancario. Sin intereses.",
   },
   title: {
-    default: "Abona · La libreta de abonos que comparten el negocio y el cliente",
-    template: "%s · Abona",
+    default: "Al Corriente · Tus abonos se cobran solos por CoDi",
+    template: "%s · Al Corriente",
   },
   description:
-    "La libreta de abonos que comparten el negocio y el cliente. Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Abona no presta, no retiene dinero y no cobra intereses.",
+    "La libreta de abonos que comparten el negocio y el cliente. Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Al Corriente no presta, no retiene dinero y no cobra intereses.",
 };
 
 export const viewport: Viewport = {
