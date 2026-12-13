@@ -46,3 +46,13 @@ Antes era: las reglas dicen un solo envío por proyecto (el FAQ dice que se pued
 - ⏳ Agente en worktree: bugs (cobros repetidos, pago doble, rechazos) + plan nuevo, eliminar cliente, mínimo $0.01. Rama a juntar cuando termine.
 - ⏳ Agente en worktree: consejo estético + cambios de UI. Rama a juntar cuando termine.
 - Después: juntar ramas en `main`, `tsc` + `lint` + `next build`, probar, y solo entonces push (despliega a producción).
+
+## 💡 Segundo proyecto: "Recreo" (decidido, NO iniciado — esperar indicación)
+Diseño en `docs/council/council-segundo-proyecto-2026-12-13.md`. Modelo elegido: **la cuenta del día**.
+- El niño pide en la tiendita escolar; el POS lo anota en su cuenta sin cobrar en ese momento.
+- La cuenta nunca pasa del **tope diario de mamá** ni incluye lo que ella bloqueó ("sin refrescos").
+- Al terminar el día sale **un solo cobro CoDi** a mamá con el detalle ("Hoy Sofía comió torta + agua: $25").
+- Si mamá no pagó lo de ayer, el niño ya no puede anotar (efectivo sigue normal).
+- Sin intereses ni plazos: no es crédito ni fiado, y no se parece a Al Corriente (sin planes ni abonos).
+- Proyecto aparte: repo, base de datos, Vercel y marca nuevos; tienda y API key propias en pey.build (el usuario confirmó que el portal lo permite; él pega las llaves en Vercel).
+- Datos mínimos de menores (nombre de pila y grado), consentimiento del tutor, aviso de privacidad. Demo: "recibe [titular de la cuenta]".
