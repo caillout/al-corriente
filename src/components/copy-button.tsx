@@ -19,7 +19,7 @@ export function CopyButton({ text, label = "Copiar link", className = "" }: { te
         }
       }}
     >
-      {copied ? "¡Copiado!" : label}
+      <span aria-live="polite">{copied ? "¡Copiado! ✓" : label}</span>
     </button>
   );
 }

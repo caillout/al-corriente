@@ -15,15 +15,19 @@ export function DemoAdvance({ planId }: { planId: string }) {
       </div>
       <p className="text-sm text-violet-900/80">
         Mueve las fechas para que el siguiente abono venza hoy (o, si ya vencía hoy, quede atrasado) y manda el cobro del día como lo haría
-        Abona sola. Es un cobro CoDi real por el monto del abono.
+        Al Corriente sola. Es un cobro CoDi real por el monto del abono.
       </p>
       <form action={action}>
         <button type="submit" disabled={pending} className={cx(btn.secondary, "w-full ring-violet-300")}>
           {pending && <Spinner />}
-          {pending ? "Adelantando…" : "⏩ Adelantar al siguiente vencimiento"}
+          {pending ? "Adelantando…" : "Adelantar al siguiente vencimiento"}
         </button>
       </form>
-      {state.message && !pending && <p className="text-sm text-violet-900">{state.message}</p>}
+      {state.message && !pending && (
+        <p role="status" className="text-sm text-violet-900">
+          {state.message}
+        </p>
+      )}
       {state.error && !pending && (
         <p role="alert" className="text-sm text-rose-700">
           {state.error}

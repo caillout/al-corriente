@@ -21,7 +21,11 @@ const PIECES = Array.from({ length: 28 }, (_, i) => {
 /** Tarjeta verde de "¡Pagado!" con un estallido de confeti al aparecer. */
 export function PaidCelebration({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="relative animate-pop overflow-hidden rounded-3xl bg-brand-700 px-5 py-6 text-white shadow-lg shadow-brand-900/20">
+    <div
+      role="status"
+      aria-live="polite"
+      className="relative animate-pop overflow-hidden rounded-3xl bg-linear-to-br from-brand-700 to-brand-800 px-5 py-6 text-white shadow-lg shadow-brand-900/20"
+    >
       <div className="pointer-events-none absolute left-14 top-10" aria-hidden>
         {PIECES.map((p, i) => (
           <span
@@ -49,7 +53,7 @@ export function PaidCelebration({ title, children }: { title: string; children?:
         </span>
         <div className="min-w-0">
           <p className="text-2xl font-bold tracking-tight">{title}</p>
-          {children && <div className="mt-1 text-brand-50/90">{children}</div>}
+          {children && <div className="mt-1 leading-relaxed text-brand-50">{children}</div>}
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Field, Spinner, btn, cx, inputClass } from "@/components/ui";
+import { Field, Spinner, btn, cx, inputClass, optionCard } from "@/components/ui";
 
 // Primeros 3 dígitos de la CLABE = banco. Solo para mostrar algo amable mientras escriben.
 const BANKS: Record<string, string> = {
@@ -63,9 +63,9 @@ export function BankAccountForm({ businessId, defaultLegalName }: { businessId: 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Titular de la cuenta" htmlFor="legalName" hint="Nombre o razón social, como lo tiene registrado tu banco">
-        <input id="legalName" value={legalName} onChange={(e) => setLegalName(e.target.value)} className={inputClass} />
+        <input id="legalName" value={legalName} onChange={(e) => setLegalName(e.target.value)} autoComplete="name" className={inputClass} />
       </Field>
-      <Field label="CLABE interbancaria" htmlFor="clabe" hint={bank ? `Banco: ${bank}` : "18 dígitos. Ahí te llega cada abono."}>
+      <Field label="CLABE interbancaria" htmlFor="clabe" hint={bank ? `Banco: ${bank} · ${clabe.length} de 18 dígitos` : clabe.length > 0 ? `${clabe.length} de 18 dígitos` : "18 dígitos. Ahí te llega cada abono."}>
         <input
           id="clabe"
           inputMode="numeric"
@@ -76,7 +76,7 @@ export function BankAccountForm({ businessId, defaultLegalName }: { businessId: 
         />
       </Field>
       <fieldset>
-        <legend className="mb-1.5 block text-sm font-medium text-stone-700">La cuenta es de</legend>
+        <legend className="mb-1.5 block text-sm font-semibold text-stone-800">La cuenta es de</legend>
         <div className="grid grid-cols-2 gap-2">
           {(
             [
@@ -86,10 +86,7 @@ export function BankAccountForm({ businessId, defaultLegalName }: { businessId: 
           ).map(([value, label]) => (
             <label
               key={value}
-              className={cx(
-                "cursor-pointer rounded-2xl px-3 py-3 text-center text-sm font-medium ring-1 transition",
-                entity === value ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "bg-white ring-stone-300 hover:bg-stone-50",
-              )}
+              className={cx(optionCard(entity === value), "flex min-h-12 items-center justify-center px-3 py-3 text-center text-sm font-semibold")}
             >
               <input type="radio" name="entity" value={value} checked={entity === value} onChange={() => setEntity(value)} className="sr-only" />
               {label}
@@ -103,13 +100,13 @@ export function BankAccountForm({ businessId, defaultLegalName }: { businessId: 
         </p>
       )}
       {done && (
-        <p className="rounded-2xl bg-brand-50 px-3 py-2 text-sm text-brand-800 ring-1 ring-inset ring-brand-200">
+        <p role="status" className="rounded-2xl bg-brand-50 px-3 py-2 text-sm text-brand-800 ring-1 ring-inset ring-brand-200">
           ¡Listo! Mandamos tu CLABE a revisión de CoDi.
         </p>
       )}
       <button type="submit" disabled={pending} className={btn.primary}>
         {pending && <Spinner />}
-        Registrar CLABE
+        {pending ? "Registrando…" : "Registrar CLABE"}
       </button>
     </form>
   );

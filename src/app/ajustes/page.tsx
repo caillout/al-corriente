@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/app-shell";
 import { BusinessForm } from "@/components/business-form";
 import { BankAccountForm } from "@/components/bank-account-form";
-import { Card, Chip, Skeleton, btn, type ChipTone } from "@/components/ui";
+import { Card, Chip, Skeleton, btn, cx, type ChipTone } from "@/components/ui";
 import { getBusiness } from "@/lib/queries";
 import { logout } from "@/lib/actions";
 import { gateEnabled } from "@/lib/session";
@@ -17,7 +17,7 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-xl space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Ajustes</h1>
-          <p className="text-stone-500">Tu negocio y la cuenta donde te llegan los abonos.</p>
+          <p className="mt-0.5 text-stone-600">Tu negocio y la cuenta donde te llegan los abonos.</p>
         </div>
         <Suspense fallback={<Skeleton className="h-[640px] rounded-3xl" />}>
           <Settings />
@@ -55,15 +55,15 @@ async function Settings() {
   return (
     <div className="space-y-6">
       <Card className="space-y-4 p-5 sm:p-6">
-        <h2 className="text-base font-semibold">Tu negocio</h2>
+        <h2 className="text-lg font-bold tracking-tight">Tu negocio</h2>
         <BusinessForm name={business.name} email={business.email} />
       </Card>
 
       <Card className="space-y-5 p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">Cuenta para recibir CoDi</h2>
-            <p className="text-sm text-stone-500">El dinero va directo de tu cliente a tu cuenta. Abona nunca lo toca.</p>
+            <h2 className="text-lg font-bold tracking-tight">Cuenta para recibir CoDi</h2>
+            <p className="mt-0.5 text-sm text-stone-600">El dinero va directo de tu cliente a tu cuenta. Al Corriente nunca lo toca.</p>
           </div>
           {status ? <Chip tone={status.tone}>{status.label}</Chip> : <Chip tone="neutral">Sin registrar</Chip>}
         </div>
@@ -71,16 +71,16 @@ async function Settings() {
         {masked && (
           <div className="rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-inset ring-stone-200">
             <p className="text-xs text-stone-500">CLABE registrada</p>
-            <p className="font-mono text-sm tracking-wider">{masked}</p>
+            <p className="font-mono text-base tracking-wider">{masked}</p>
             {business.legalName && <p className="mt-0.5 text-sm text-stone-600">{business.legalName}</p>}
             {status && <p className="mt-2 text-sm text-stone-600">{status.help}</p>}
           </div>
         )}
 
         <details className="group" open={!masked}>
-          <summary className="cursor-pointer list-none text-sm font-medium text-brand-700 [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-2 inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 [&::-webkit-details-marker]:hidden">
             {masked ? "Cambiar CLABE" : "Registrar mi CLABE"}
-            <span className="ml-1 inline-block transition group-open:rotate-90">›</span>
+            <span aria-hidden className="inline-block transition group-open:rotate-90">›</span>
           </summary>
           <div className="mt-4">
             <BankAccountForm businessId={business.id} defaultLegalName={business.legalName ?? ""} />
@@ -90,7 +90,7 @@ async function Settings() {
 
       {gateEnabled() && (
         <form action={logout}>
-          <button type="submit" className={btn.ghost}>
+          <button type="submit" className={cx(btn.ghost, "text-stone-500")}>
             Cerrar sesión
           </button>
         </form>

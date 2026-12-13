@@ -12,13 +12,13 @@ export function CashPaymentButton({ installmentId, amountLabel }: { installmentI
   if (!confirming) {
     return (
       <button type="button" onClick={() => setConfirming(true)} className={cx(btn.ghost, "w-full")}>
-        💵 Registrar pago en efectivo
+        Registrar pago en efectivo
       </button>
     );
   }
   return (
     <div className="space-y-2 rounded-2xl bg-stone-50 p-3 ring-1 ring-inset ring-stone-200">
-      <p className="text-sm text-stone-700">¿Ya te pagó los {amountLabel} en efectivo? El abono queda pagado y se cancela el cobro CoDi pendiente.</p>
+      <p className="text-[0.95rem] text-stone-800">¿Ya te pagó los {amountLabel} en efectivo? El abono queda pagado y se cancela el cobro CoDi pendiente.</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setConfirming(false)} disabled={pending} className={btn.secondary}>
           No, regresar

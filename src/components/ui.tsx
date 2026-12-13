@@ -5,21 +5,34 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+/**
+ * Logo de Al Corriente: el mismo símbolo del favicon (public/brand, src/app/icon.svg) + la palabra.
+ * Degradado brand-500 (#12b76a) → brand-800 (#05603a). El id del degradado es fijo: si el logo sale dos veces en
+ * la misma página, ambas definiciones son idénticas y se ven igual.
+ */
+export function Logo({ className = "", size = "md" }: { className?: string; size?: "sm" | "md" | "lg" }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-        <rect width="32" height="32" rx="9" className="fill-brand-700" />
-        <circle cx="16" cy="16" r="8.5" className="fill-none stroke-brand-200" strokeWidth="2.2" />
-        <path
-          d="M12 16.4l2.7 2.7L20.2 13.4"
-          className="fill-none stroke-white"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+    <span
+      className={cx(
+        "inline-flex items-center whitespace-nowrap font-bold tracking-[-0.03em] text-stone-900",
+        size === "sm" ? "gap-1.5 text-sm" : size === "lg" ? "gap-2.5 text-3xl" : "gap-2 text-lg sm:text-xl",
+        className,
+      )}
+    >
+      <svg viewBox="0 0 512 512" className={size === "sm" ? "size-5" : size === "lg" ? "size-10" : "size-8"} aria-hidden>
+        <defs>
+          <linearGradient id="al-corriente-logo-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#12b76a" />
+            <stop offset="1" stopColor="#05603a" />
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="114" fill="url(#al-corriente-logo-g)" />
+        <g transform="translate(256 256) scale(1.16) translate(-274 -285)" stroke="#fff" fill="none" strokeWidth="56">
+          <circle cx="214" cy="290" r="84" />
+          <path d="M306 196 V372 L418 252" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
       </svg>
-      <span className="text-lg">Abona</span>
+      <span>Al Corriente</span>
     </span>
   );
 }
@@ -47,7 +60,7 @@ export function Chip({ tone, children, dot }: { tone: ChipTone; children: ReactN
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset",
         toneClass[tone],
       )}
     >
@@ -68,10 +81,30 @@ export function CustomerStatusChip({ status }: { status: "AL_CORRIENTE" | "ATRAS
   return <Chip tone="green">Al corriente</Chip>;
 }
 
-export function ProgressBar({ value, max, tone = "green" }: { value: number; max: number; tone?: "green" | "red" }) {
+export function ProgressBar({
+  value,
+  max,
+  tone = "green",
+  label = "Avance de pagos",
+  size = "sm",
+}: {
+  value: number;
+  max: number;
+  tone?: "green" | "red";
+  label?: string;
+  size?: "sm" | "md";
+}) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200/80" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className={cx("w-full overflow-hidden rounded-full bg-stone-200/80", size === "md" ? "h-2.5" : "h-1.5")}
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={pct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuetext={`${pct}% pagado`}
+    >
       <div
         className={cx("h-full rounded-full transition-[width] duration-700", tone === "red" ? "bg-rose-500" : "bg-brand-500")}
         style={{ width: `${pct}%` }}
@@ -108,19 +141,32 @@ export function Avatar({ name, className = "" }: { name: string; className?: str
   );
 }
 
+// Todos los botones miden al menos 44 px de alto (dedo de adulto mayor) y tienen foco visible.
+const btnBase =
+  "inline-flex min-h-11 select-none items-center justify-center gap-2 text-center font-semibold transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+
 export const btn = {
-  primary:
-    "inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
-  secondary:
-    "inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 transition hover:bg-stone-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
-  ghost:
-    "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900",
-  whatsapp:
-    "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 py-3 text-sm font-semibold text-[#06361b] shadow-sm transition hover:brightness-95 active:scale-[0.98]",
+  primary: `${btnBase} rounded-2xl bg-brand-700 px-4 py-3 text-sm text-white shadow-sm shadow-brand-900/20 hover:bg-brand-800`,
+  secondary: `${btnBase} rounded-2xl bg-white px-4 py-3 text-sm text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50 hover:ring-stone-400`,
+  ghost: `${btnBase} rounded-xl px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-200/60 hover:text-stone-900`,
+  whatsapp: `${btnBase} rounded-2xl bg-[#25D366] px-4 py-3 text-sm text-[#06361b] shadow-sm hover:brightness-95`,
 };
 
 export const inputClass =
-  "block w-full rounded-2xl border-0 bg-white px-4 py-3 text-base text-stone-900 ring-1 ring-stone-300 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-600 aria-[invalid=true]:ring-rose-400";
+  "block min-h-12 w-full rounded-2xl border-0 bg-white px-4 py-3 text-base text-stone-900 ring-1 ring-stone-300 transition-shadow placeholder:text-stone-400 hover:ring-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-600 aria-[invalid=true]:bg-rose-50/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-rose-400";
+
+/** Tarjetas de opción (radio) como en "¿Cada cuándo paga?": el input real va oculto pero el foco se ve. */
+export function optionCard(selected: boolean) {
+  return cx(
+    "cursor-pointer rounded-2xl ring-1 transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600",
+    selected ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "bg-white text-stone-800 ring-stone-300 hover:bg-stone-50 hover:ring-stone-400",
+  );
+}
+
+/** "← Clientes": link de regreso con área de toque cómoda. */
+export function backLinkClass() {
+  return "-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-medium text-stone-600 transition hover:bg-stone-200/60 hover:text-stone-900";
+}
 
 export function Field({
   label,
@@ -137,16 +183,21 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-stone-700">
+      <label htmlFor={htmlFor} className="block text-sm font-semibold text-stone-800">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="text-sm text-rose-600" id={`${htmlFor}-error`}>
+        <p className="flex items-start gap-1.5 text-sm font-medium text-rose-700" id={`${htmlFor}-error`} role="alert">
+          <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0" fill="currentColor" aria-hidden>
+            <path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-.75 4.5a.75.75 0 0 1 1.5 0v4a.75.75 0 0 1-1.5 0v-4ZM10 14.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
+          </svg>
           {error}
         </p>
       ) : hint ? (
-        <p className="text-sm text-stone-500">{hint}</p>
+        <p className="text-sm text-stone-500" id={`${htmlFor}-hint`}>
+          {hint}
+        </p>
       ) : null}
     </div>
   );
@@ -170,18 +221,70 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-2xl bg-stone-200/70", className)} />;
+  return <div className={cx("animate-pulse rounded-2xl bg-stone-200/70", className)} aria-hidden />;
+}
+
+/** Ícono redondo para estados vacíos y avisos (en lugar de emojis sueltos). */
+export function IconBadge({ children, tone = "green", className = "" }: { children: ReactNode; tone?: "green" | "amber" | "neutral"; className?: string }) {
+  return (
+    <span
+      className={cx(
+        "flex size-14 shrink-0 items-center justify-center rounded-2xl",
+        tone === "green" ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200" : tone === "amber" ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200" : "bg-stone-100 text-stone-600",
+        className,
+      )}
+      aria-hidden
+    >
+      {children}
+    </span>
+  );
+}
+
+export function BookIcon({ className = "size-7" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" />
+      <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
+      <path d="M9 8h6M9 11.5h4" />
+    </svg>
+  );
+}
+
+export function PhoneBellIcon({ className = "size-7" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="6" y="2.5" width="12" height="19" rx="3" />
+      <path d="M11 18.5h2" />
+      <path d="M12 7v4l2 1.5" />
+    </svg>
+  );
+}
+
+/** Pasos numerados (1, 2, 3) para pagar con CoDi. Mismo diseño en la página de pago y en "Mi cuenta". */
+export function Steps({ steps }: { steps: readonly ReactNode[] }) {
+  return (
+    <ol className="space-y-3 text-[0.95rem] leading-snug text-stone-700">
+      {steps.map((s, i) => (
+        <li key={i} className="flex gap-3">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white tabular" aria-hidden>
+            {i + 1}
+          </span>
+          <span className="pt-0.5">{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function PeyFooter() {
   return (
-    <p className="text-center text-xs text-stone-500">
-      Cobros con CoDi® vía Pey. Abona no es un producto oficial de Pey ni de Banco de México.
+    <p className="text-center text-xs leading-relaxed text-stone-500">
+      Cobros con CoDi® vía Pey. Al Corriente no es un producto oficial de Pey ni de Banco de México.
     </p>
   );
 }
 
-export const NO_CREDIT_LINE = "Sin intereses ni recargos. Abona no presta ni retiene dinero.";
+export const NO_CREDIT_LINE = "Sin intereses ni recargos. Al Corriente no presta ni retiene dinero.";
 
 /** Candado anti-crédito visible: lo mostramos en el alta, en el cliente y en "Mi cuenta". */
 export function NoCreditNote({ className = "" }: { className?: string }) {
