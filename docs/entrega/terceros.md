@@ -1,6 +1,6 @@
 # Declaración de componentes previos y de terceros
 
-Todo el código de Abona se escribió durante el Periodo de Construcción (14 nov – 15 dic 2026). No hay código propio previo.
+Todo el código de Al Corriente se escribió durante el Periodo de Construcción (14 nov – 15 dic 2026). No hay código propio previo.
 
 Componentes de terceros (open source o servicios), usados según sus licencias:
 

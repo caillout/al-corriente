@@ -1,8 +1,12 @@
-# Abona
+# Al Corriente
+
+<img src="public/brand/alcorriente-logo.png" alt="Al Corriente" width="360">
+
+> Antes se llamaba "Abona"; se renombró porque abona.mx ya existe con el mismo nombre y giro.
 
 > Proyecto para el **Hackatón México** (CoDi + API de Pey). Cierre: **15 de diciembre de 2026, 23:59, hora de CDMX**.
 
-**Abona: la libreta de abonos que comparten el negocio y el cliente.** Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Abona no presta, no retiene dinero y no cobra intereses.
+**Al Corriente: tus abonos se cobran solos por CoDi. El negocio y su cliente ven la misma cuenta.** Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Al Corriente no presta, no retiene dinero y no cobra intereses.
 
 Está pensada para la mueblería o tienda de barrio que vende en abonos (también sirve para rentas, colegiaturas o gimnasios). El negocio da de alta al cliente y su plan; en cada fecha **le llega al celular** el cobro CoDi, el cliente lo aprueba en la app de su banco y **se marca solo**. El cliente tiene su propio link, "Mi cuenta con Mueblería López", donde ve lo mismo que el negocio.
 
@@ -14,18 +18,18 @@ Está pensada para la mueblería o tienda de barrio que vende en abonos (tambié
 - El cliente tiene que pedir la CLABE, escribir el concepto y mandar una captura. La mitad de las veces se le olvida.
 - Saber quién va al corriente y quién no lo resuelve una libreta o un Excel que nadie actualiza.
 
-## Qué hace Abona
+## Qué hace Al Corriente
 
-1. **Alta del cliente y su plan**: nombre, celular (con su consentimiento para recibir cobros CoDi), precio de contado, número de pagos y frecuencia. Abona arma el calendario.
-2. **El cobro llega solo en la fecha**: cada mañana Abona manda el cobro CoDi de los abonos que vencen (API de Pey). Es una solicitud que el cliente aprueba en dos toques, no un cargo automático. El dinero entra **directo a la cuenta del negocio**.
-3. **Si no paga, Abona reacciona**: el cobro vence, el abono se pinta **atrasado** en rojo y se manda un recordatorio: primero le llega al celular, después un QR con link para WhatsApp. Máximo 3 recordatorios por abono y uno por día.
+1. **Alta del cliente y su plan**: nombre, celular (con su consentimiento para recibir cobros CoDi), precio de contado, número de pagos y frecuencia. Al Corriente arma el calendario.
+2. **El cobro llega solo en la fecha**: cada mañana Al Corriente manda el cobro CoDi de los abonos que vencen (API de Pey). Es una solicitud que el cliente aprueba en dos toques, no un cargo automático. El dinero entra **directo a la cuenta del negocio**.
+3. **Si no paga, Al Corriente reacciona**: el cobro vence, el abono se pinta **atrasado** en rojo y se manda un recordatorio: primero le llega al celular, después un QR con link para WhatsApp. Máximo 3 recordatorios por abono y uno por día.
 4. **Libreta compartida**: el cliente abre su link privado `/c/<token>` y ve total, pagado, saldo, cada abono con su folio CoDi y el botón **"Pagar este abono"** (QR) o **"Mándamelo al celular"**.
 5. **Pagos en efectivo**: el negocio puede registrar un abono pagado en efectivo para que el saldo no mienta.
 6. Pey avisa por **webhook**; el tablero y la página del cliente se actualizan solos.
 
 ## Qué NO es
 
-- **No presta dinero ni cobra intereses.** El total en abonos debe ser igual al precio de contado; la app no deja guardar recargos ("Sin intereses ni recargos. Abona no presta ni retiene dinero.").
+- **No presta dinero ni cobra intereses.** El total en abonos debe ser igual al precio de contado; la app no deja guardar recargos ("Sin intereses ni recargos. Al Corriente no presta ni retiene dinero.").
 - **No toca el dinero.** Cada cobro se liquida en la cuenta del negocio, nunca en la del proyecto.
 - **No es un cargo automático.** Cada cobro CoDi es una solicitud que el cliente aprueba en la app de su banco.
 - **No es buró.** No hay calificaciones ni historial compartido entre negocios.
@@ -227,7 +231,7 @@ Para probar webhooks en local, exponer el puerto con `ngrok http 3000` o `cloudf
 ## Guion del video (3 min)
 
 1. **0:00–0:30** El problema: un negocio que cobra abonos con libreta y capturas de pantalla.
-2. **0:30–1:00** Alta de cliente y plan en Abona.
+2. **0:30–1:00** Alta de cliente y plan en Al Corriente.
 3. **1:00–2:00** Se genera el cobro CoDi → el cliente abre el link → paga desde su banco → el tablero se actualiza solo (que se vea el webhook en vivo).
 4. **2:00–2:40** Tablero: quién va al corriente, quién está atrasado, cuánto falta por cobrar.
 5. **2:40–3:00** Cierre: impacto para negocios chicos y siguiente paso.
@@ -244,4 +248,4 @@ Next.js, Prisma, Tailwind, shadcn/ui, API de Pey. Nada se hizo antes del periodo
 
 ---
 
-*Abona no es un producto oficial de Pey ni de Banco de México.*
+*Al Corriente no es un producto oficial de Pey ni de Banco de México.*

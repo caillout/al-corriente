@@ -1,4 +1,4 @@
-# Instrucciones para probar Abona (≤ 1000 palabras)
+# Instrucciones para probar Al Corriente (≤ 1000 palabras)
 
 **Demo:** https://abona-theta.vercel.app
 **Contraseña del negocio de prueba (Mueblería López):** `[PEGAR AQUÍ LA CONTRASEÑA DE PRUEBA]`
@@ -18,14 +18,14 @@ En el detalle del cliente, **"Cobrar al celular"** manda un cobro CoDi por notif
 
 ## Dar de alta un cliente y su plan
 1. **"Nuevo cliente"**: nombre, celular y la casilla de consentimiento para recibir cobros CoDi.
-2. Plan: qué compró, precio de contado, número de pagos y frecuencia (semanal, quincenal o mensual). Abona arma el calendario.
-3. Prueba poner un total mayor al precio de contado: Abona no lo deja guardar. **Sin intereses ni recargos**; Abona no presta dinero.
+2. Plan: qué compró, precio de contado, número de pagos y frecuencia (semanal, quincenal o mensual). Al Corriente arma el calendario.
+3. Prueba poner un total mayor al precio de contado: Al Corriente no lo deja guardar. **Sin intereses ni recargos**; Al Corriente no presta dinero.
 
 ## La libreta compartida (lo que ve el cliente)
 En el detalle del cliente pulsa **"Copiar link de su cuenta"** y ábrelo en otra ventana o en tu celular. Es "Mi cuenta con Mueblería López": total, pagado, saldo, cada abono con su folio CoDi y los botones **"Pagar este abono"** (QR) y **"Mándamelo al celular"**. No pide contraseña porque el link es privado.
 
 ## Qué pasa si el cliente no paga (modo demo)
-En el detalle del cliente pulsa **"Adelantar al siguiente vencimiento"**. Simula que pasó el tiempo: el abono queda atrasado en rojo y Abona manda el recordatorio (primero al celular, después un QR con link para WhatsApp; máximo 3 por abono, uno por día). En producción esto lo hace un cron diario.
+En el detalle del cliente pulsa **"Adelantar al siguiente vencimiento"**. Simula que pasó el tiempo: el abono queda atrasado en rojo y Al Corriente manda el recordatorio (primero al celular, después un QR con link para WhatsApp; máximo 3 por abono, uno por día). En producción esto lo hace un cron diario.
 
 ## Pago en efectivo
 **"Registrar pago en efectivo"** marca un abono pagado sin CoDi, para que el saldo no mienta.
@@ -33,7 +33,7 @@ En el detalle del cliente pulsa **"Adelantar al siguiente vencimiento"**. Simula
 ## Qué revisar de la integración con pey
 - `POST /codi/pn` y `POST /codi/qr` para generar cobros (concepto "Abono N de M", vencimiento).
 - Webhook en `/api/webhooks/pey` con verificación de firma (Standard Webhooks) e idempotencia.
-- Respaldo con `GET /transaction/{id}`: si un webhook no llega, Abona consulta a pey antes de dar el cobro por vencido.
+- Respaldo con `GET /transaction/{id}`: si un webhook no llega, Al Corriente consulta a pey antes de dar el cobro por vencido.
 - Cron diario `/api/cron/cobros` protegido con secreto.
 - Repositorio: `[LINK AL REPO]` (acceso de lectura para `pey-review`).
 
