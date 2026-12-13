@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
 import { QrImage } from "@/components/qr-image";
-import { Card, Chip, Logo, PeyFooter, Skeleton } from "@/components/ui";
+import { Card, Chip, IconBadge, Logo, NoCreditNote, PeyFooter, PhoneBellIcon, Skeleton, Steps } from "@/components/ui";
 import { getPublicCharge } from "@/lib/queries";
 import { reconcilePendingCharges } from "@/lib/charges";
 import { daysFromToday, money, shortDate, time } from "@/lib/format";
@@ -21,12 +21,13 @@ export default function PayPage({ params }: PageProps<"/pay/[chargeId]">) {
         <Suspense fallback={<Skeleton className="h-[560px] rounded-3xl" />}>
           <PayContent params={params} />
         </Suspense>
-        <div className="flex flex-col items-center gap-3 pt-2">
-          <span className="text-xs text-stone-400">
-            Cobro generado con <Logo className="ml-1 align-middle text-stone-600 [&_svg]:size-5 [&_span]:text-sm" />
+        <footer className="flex flex-col items-center gap-3 pt-2 text-center">
+          <NoCreditNote className="justify-center text-xs" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+            Cobro generado con <Logo size="sm" />
           </span>
           <PeyFooter />
-        </div>
+        </footer>
       </div>
     </div>
   );
@@ -34,7 +35,7 @@ export default function PayPage({ params }: PageProps<"/pay/[chargeId]">) {
 
 const STEPS_QR = [
   "Abre la app de tu banco y entra a CoDi (o “Pagar con QR”).",
-  "Escanea este código. Si estás en el mismo celular, toma captura y súbela desde la galería.",
+  "Escanea este código. ¿Estás en este mismo celular? Guárdalo con el botón y súbelo desde tu galería.",
   "Revisa el monto y acepta. Aquí se marca pagado solo.",
 ];
 
@@ -62,8 +63,8 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
     <>
       <AutoRefresh active={pending} ms={3000} />
       <div className="text-center">
-        <p className="text-sm text-stone-500">Cobro de</p>
-        <h1 className="text-2xl font-bold tracking-tight">{c.businessName}</h1>
+        <p className="text-sm font-medium text-stone-500">{paid ? "Pagaste a" : "Pagas a"}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-balance">{c.businessName}</h1>
       </div>
 
       {paid ? (
@@ -75,10 +76,11 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
 
       <Card className="overflow-hidden">
         <div className="space-y-1 px-6 pb-5 pt-6 text-center">
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-stone-600">
             {c.concept} · abono {c.number} de {c.of}
           </p>
           <p className="text-5xl font-bold tracking-tight tabular">{money(c.amount)}</p>
+          <p className="text-sm text-stone-500">El dinero va directo a la cuenta de {c.businessName}.</p>
           <div className="pt-2">
             {paid ? (
               <Chip tone="green">Pagado</Chip>
@@ -98,35 +100,27 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
           <div className="space-y-5 border-t border-stone-100 bg-stone-50/60 px-6 py-6">
             {c.kind === "QR" && c.qrString ? (
               <>
-                <div className="mx-auto w-fit rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
-                  <QrImage value={c.qrString} size={232} />
+                <div className="mx-auto w-fit rounded-3xl bg-white p-4 pb-2 shadow-sm ring-1 ring-stone-200">
+                  <QrImage value={c.qrString} size={232} downloadName={`cobro-codi-${c.number}.png`} />
                 </div>
-                <ol className="space-y-3 text-sm text-stone-700">
-                  {STEPS_QR.map((s, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
-                        {i + 1}
-                      </span>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ol>
+                <Steps steps={STEPS_QR} />
               </>
             ) : (
               <div className="space-y-4 text-center">
-                <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-brand-50 text-3xl" aria-hidden>
-                  📲
-                </span>
+                <IconBadge className="mx-auto size-16">
+                  <PhoneBellIcon className="size-8" />
+                </IconBadge>
                 <div>
                   <p className="text-lg font-semibold">Abre la app de tu banco y acepta el cobro CoDi</p>
-                  <p className="mt-1 text-sm text-stone-600">
+                  <p className="mt-1 text-[0.95rem] text-stone-600">
                     Te llegó una notificación de cobro por {money(c.amount)} de {c.businessName}. Revisa que el monto sea correcto y acéptala. No
                     tienes que capturar CLABE ni mandar comprobante.
                   </p>
+                  <p className="mt-2 text-sm text-stone-500">¿No te llegó? Abre la app de tu banco y busca la sección CoDi.</p>
                 </div>
               </div>
             )}
-            <p className="text-center text-xs text-stone-500">
+            <p className="text-center text-sm text-stone-500">
               {c.expiresAt
                 ? `Tienes hasta ${daysFromToday(c.expiresAt, now) === 0 ? "hoy" : `el ${shortDate(c.expiresAt, now)}`} a las ${time(c.expiresAt)} para pagar. `
                 : ""}Esta página se actualiza sola cuando entre tu pago.
@@ -135,8 +129,9 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
         )}
 
         {(expired || failed) && (
-          <div className="border-t border-stone-100 px-6 py-5 text-center text-sm text-stone-600">
-            Pídele a {c.businessName} que te mande un cobro nuevo. No se te cobró nada.
+          <div className="border-t border-stone-100 px-6 py-5 text-center text-[0.95rem] text-stone-700">
+            <p className="font-semibold">No se te cobró nada.</p>
+            <p className="mt-0.5 text-stone-600">Pídele a {c.businessName} que te mande un cobro nuevo.</p>
           </div>
         )}
       </Card>

@@ -19,11 +19,12 @@ export function LoginForm({ from }: { from: string }) {
           required
           className={inputClass}
           aria-invalid={!!state.error}
+          aria-describedby={state.error ? "password-error" : undefined}
         />
       </Field>
-      <button type="submit" disabled={pending} className={cx(btn.primary, "w-full py-3.5")}>
+      <button type="submit" disabled={pending} className={cx(btn.primary, "w-full py-3.5 text-base")}>
         {pending && <Spinner />}
-        Entrar
+        {pending ? "Entrando…" : "Entrar"}
       </button>
     </form>
   );

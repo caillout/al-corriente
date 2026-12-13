@@ -4,7 +4,22 @@ import { useActionState, useState } from "react";
 import { createCustomerWithPlan, type FormState } from "@/lib/actions";
 import { dueDates, splitCents, type Frequency } from "@/lib/schedule";
 import { FREQUENCY_LABEL, money, shortDate } from "@/lib/format";
-import { Card, Field, NoCreditNote, Spinner, btn, cx, inputClass } from "@/components/ui";
+import { Card, Field, NoCreditNote, Spinner, btn, cx, inputClass, optionCard } from "@/components/ui";
+import type { ReactNode } from "react";
+
+function StepTitle({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white" aria-hidden>
+        {n}
+      </span>
+      <div>
+        <h2 className="text-lg font-bold leading-7 tracking-tight">{title}</h2>
+        {children && <p className="text-sm text-stone-600">{children}</p>}
+      </div>
+    </div>
+  );
+}
 
 const FREQS: { value: Frequency; label: string; hint: string }[] = [
   { value: "WEEKLY", label: "Semanal", hint: "cada 7 días" },
@@ -37,7 +52,7 @@ export function NewCustomerForm({ today }: { today: string }) {
   const mismatch =
     totalCents !== null && cashCents !== null && totalCents !== cashCents
       ? totalCents > cashCents
-        ? "Abona no permite intereses ni recargos: el total debe ser igual al precio de contado"
+        ? "Al Corriente no permite intereses ni recargos: el total debe ser igual al precio de contado"
         : "El total debe ser igual al precio de contado"
       : undefined;
   const countNum = /^\d+$/.test(count) ? Number(count) : null;
@@ -54,18 +69,18 @@ export function NewCustomerForm({ today }: { today: string }) {
   return (
     <form action={action} className="space-y-5" noValidate>
       <Card className="space-y-5 p-5 sm:p-6">
-        <div>
-          <h2 className="text-base font-semibold">¿Quién te va a pagar?</h2>
-          <p className="text-sm text-stone-500">Con su celular le mandamos el cobro CoDi directo a su app del banco.</p>
-        </div>
+        <StepTitle n={1} title="¿Quién te va a pagar?">
+          Con su celular le mandamos el cobro CoDi directo a la app de su banco.
+        </StepTitle>
         <Field label="Nombre" htmlFor="name" error={fe.name}>
-          <input id="name" name="name" defaultValue={v.name} autoComplete="off" placeholder="Ej. Antonio Ramírez" className={inputClass} aria-invalid={!!fe.name} />
+          <input id="name" name="name" defaultValue={v.name} autoComplete="off" autoCapitalize="words" placeholder="Ej. Antonio Ramírez" className={inputClass} aria-invalid={!!fe.name} />
         </Field>
         <Field label="Celular" htmlFor="phone" error={fe.phone} hint="10 dígitos, el que tiene ligado a su banco">
           <input
             id="phone"
             name="phone"
             defaultValue={v.phone}
+            type="tel"
             inputMode="numeric"
             autoComplete="off"
             placeholder="442 123 4567"
@@ -74,7 +89,13 @@ export function NewCustomerForm({ today }: { today: string }) {
           />
         </Field>
         <div className="space-y-1.5">
-          <label htmlFor="consent" className="flex cursor-pointer items-start gap-3 rounded-2xl bg-stone-50 px-3 py-3 ring-1 ring-inset ring-stone-200">
+          <label
+            htmlFor="consent"
+            className={cx(
+              "flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 ring-1 ring-inset transition has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-300",
+              fe.consent ? "bg-rose-50/60 ring-rose-300" : "bg-stone-50 ring-stone-200",
+            )}
+          >
             <input
               id="consent"
               name="consent"
@@ -83,17 +104,16 @@ export function NewCustomerForm({ today }: { today: string }) {
               className="mt-0.5 size-5 shrink-0 accent-brand-700"
               aria-invalid={!!fe.consent}
             />
-            <span className="text-sm text-stone-700">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
+            <span className="text-[0.95rem] text-stone-800">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
           </label>
-          {fe.consent && <p className="text-sm text-rose-600">{fe.consent}</p>}
+          {fe.consent && <p className="text-sm font-medium text-rose-700">{fe.consent}</p>}
         </div>
       </Card>
 
       <Card className="space-y-5 p-5 sm:p-6">
-        <div>
-          <h2 className="text-base font-semibold">¿Qué te va a pagar?</h2>
-          <p className="text-sm text-stone-500">Abona arma el calendario y reparte los centavos para que cuadre exacto.</p>
-        </div>
+        <StepTitle n={2} title="¿Qué te va a pagar?">
+          Al Corriente arma el calendario y reparte los centavos para que cuadre exacto.
+        </StepTitle>
         <Field label="Concepto" htmlFor="concept" error={fe.concept} hint="Así lo va a ver tu cliente en su banco">
           <input id="concept" name="concept" defaultValue={v.concept} placeholder="Ej. Sala 3 piezas, Renta depto 2, Colegiatura" className={inputClass} aria-invalid={!!fe.concept} />
         </Field>
@@ -138,7 +158,7 @@ export function NewCustomerForm({ today }: { today: string }) {
               />
             </div>
           </Field>
-          <Field label="Número de pagos" htmlFor="count" error={fe.count}>
+          <Field label="¿En cuántos pagos?" htmlFor="count" error={fe.count}>
             <input
               id="count"
               name="count"
@@ -153,15 +173,12 @@ export function NewCustomerForm({ today }: { today: string }) {
         </div>
 
         <fieldset className="space-y-1.5">
-          <legend className="mb-1.5 block text-sm font-medium text-stone-700">¿Cada cuándo paga?</legend>
+          <legend className="mb-1.5 block text-sm font-semibold text-stone-800">¿Cada cuándo paga?</legend>
           <div className="grid grid-cols-3 gap-2">
             {FREQS.map((f) => (
               <label
                 key={f.value}
-                className={cx(
-                  "flex cursor-pointer flex-col items-center rounded-2xl px-2 py-3 text-center ring-1 transition",
-                  frequency === f.value ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "bg-white ring-stone-300 hover:bg-stone-50",
-                )}
+                className={cx(optionCard(frequency === f.value), "flex min-h-14 flex-col items-center justify-center px-2 py-3 text-center")}
               >
                 <input
                   type="radio"
@@ -172,14 +189,12 @@ export function NewCustomerForm({ today }: { today: string }) {
                   className="sr-only"
                 />
                 <span className="text-sm font-semibold">{f.label}</span>
-                <span className="text-xs text-stone-500">{f.hint}</span>
+                <span className={cx("text-xs", frequency === f.value ? "text-brand-700" : "text-stone-500")}>{f.hint}</span>
               </label>
             ))}
           </div>
-          {fe.frequency && <p className="text-sm text-rose-600">{fe.frequency}</p>}
+          {fe.frequency && <p className="text-sm font-medium text-rose-700">{fe.frequency}</p>}
         </fieldset>
-
-        <NoCreditNote className="rounded-2xl bg-brand-50/70 px-3 py-2.5 text-brand-900 ring-1 ring-inset ring-brand-200" />
 
         <Field label="Primer pago" htmlFor="startDate" error={fe.startDate}>
           <input
@@ -192,15 +207,17 @@ export function NewCustomerForm({ today }: { today: string }) {
             aria-invalid={!!fe.startDate}
           />
         </Field>
+
+        <NoCreditNote className="rounded-2xl bg-brand-50/70 px-3 py-2.5 text-brand-900 ring-1 ring-inset ring-brand-200" />
       </Card>
 
-      <Card className={cx("p-5 sm:p-6 transition", preview ? "opacity-100" : "opacity-60")}>
-        <h2 className="text-sm font-medium text-stone-500">Así queda el plan</h2>
+      <Card className={cx("space-y-1 p-5 transition sm:p-6", !preview && "bg-white/70")}>
+        <StepTitle n={3} title="Así queda el plan" />
         {preview ? (
-          <div className="mt-2 space-y-4 animate-rise">
+          <div className="space-y-4 pt-2 animate-rise">
             <p className="text-lg font-semibold leading-snug">
               {countNum} {countNum === 1 ? "pago" : "pagos"} {FREQUENCY_LABEL[frequency]}
-              {countNum === 1 ? "" : "es"} de <span className="tabular text-brand-700">{money(preview.cents[0] / 100)}</span>
+              {countNum === 1 ? "" : "es"} de <span className="whitespace-nowrap tabular text-brand-700">{money(preview.cents[0] / 100)}</span>
               {preview.cents.at(-1) !== preview.cents[0] && (
                 <span className="text-base font-normal text-stone-500">
                   {" "}
@@ -208,9 +225,9 @@ export function NewCustomerForm({ today }: { today: string }) {
                 </span>
               )}
             </p>
-            <ol className="divide-y divide-stone-100 text-sm">
+            <ol className="divide-y divide-stone-100 rounded-2xl bg-stone-50 px-4 text-sm ring-1 ring-inset ring-stone-200">
               {preview.dates.slice(0, 3).map((d, i) => (
-                <li key={i} className="flex justify-between py-2">
+                <li key={i} className="flex justify-between gap-3 py-2.5">
                   <span className="text-stone-600">
                     Pago {i + 1} · {shortDate(d)}
                   </span>
@@ -218,7 +235,7 @@ export function NewCustomerForm({ today }: { today: string }) {
                 </li>
               ))}
               {preview.dates.length > 3 && (
-                <li className="flex justify-between py-2 text-stone-500">
+                <li className="flex justify-between gap-3 py-2.5 text-stone-600">
                   <span>
                     … último pago · {shortDate(preview.dates.at(-1)!)}
                   </span>
@@ -228,7 +245,7 @@ export function NewCustomerForm({ today }: { today: string }) {
             </ol>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-stone-500">Escribe el monto y el número de pagos para ver el calendario.</p>
+          <p className="pl-10 text-sm text-stone-500">Escribe el precio y en cuántos pagos para ver el calendario aquí.</p>
         )}
       </Card>
 

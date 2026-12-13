@@ -6,7 +6,7 @@ import { AccountPayActions } from "@/components/account-pay-actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
 import { QrImage } from "@/components/qr-image";
-import { Card, Chip, Logo, NoCreditNote, PeyFooter, ProgressBar, Skeleton, cx } from "@/components/ui";
+import { Card, Chip, Logo, NoCreditNote, PeyFooter, ProgressBar, Skeleton, Steps, cx } from "@/components/ui";
 import { expireStaleCharges } from "@/lib/charges";
 import { getCustomerAccount } from "@/lib/queries";
 import { FREQUENCY_LABEL, daysFromToday, money, moneyShort, shortDate, startOfTodayMX, time, toCents } from "@/lib/format";
@@ -26,11 +26,11 @@ export default function AccountPage({ params }: PageProps<"/c/[token]">) {
         </Suspense>
         <footer className="flex flex-col items-center gap-3 pt-2 text-center">
           <NoCreditNote className="justify-center text-xs" />
-          <p className="text-xs text-stone-500">
+          <p className="max-w-xs text-xs leading-relaxed text-stone-500">
             Esta página es privada: solo la ve quien tiene el link. Cada abono pagado con CoDi queda registrado en tu banco.
           </p>
-          <span className="text-xs text-stone-400">
-            Libreta compartida con <Logo className="ml-1 align-middle text-stone-600 [&_svg]:size-5 [&_span]:text-sm" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+            Libreta compartida con <Logo size="sm" />
           </span>
           <PeyFooter />
         </footer>
@@ -51,7 +51,7 @@ function liveCharge(item: Item, now: Date): ChargeLite | undefined {
 
 const STEPS_QR = [
   "Abre la app de tu banco y entra a CoDi (o “Pagar con QR”).",
-  "Escanea el código. Si estás en este mismo celular, toma captura y súbela desde la galería.",
+  "Escanea el código. ¿Estás en este mismo celular? Guárdalo con el botón y súbelo desde tu galería.",
   "Revisa el monto y acepta. Aquí se marca pagado solo.",
 ];
 
@@ -82,8 +82,8 @@ async function AccountContent({ params }: { params: PageProps<"/c/[token]">["par
     <>
       <AutoRefresh active={waiting} ms={3000} />
       <div className="text-center">
-        <p className="text-sm text-stone-500">Hola, {acct.firstName}</p>
-        <h1 className="text-2xl font-bold tracking-tight">Mi cuenta con {acct.businessName}</h1>
+        <p className="text-[0.95rem] font-medium text-stone-600">Hola, {acct.firstName}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-balance">Mi cuenta con {acct.businessName}</h1>
       </div>
 
       {recent && (
@@ -118,8 +118,8 @@ function PlanBlock({ plan, token, businessName, now }: { plan: Plan; token: stri
       <Card className="overflow-hidden">
         <div className="space-y-4 px-6 pb-5 pt-6">
           <div className="text-center">
-            <p className="text-sm text-stone-500">{plan.concept}</p>
-            <p className="text-xs text-stone-400">
+            <p className="font-semibold text-stone-800">{plan.concept}</p>
+            <p className="text-xs text-stone-500">
               {plan.installments} {plan.installments === 1 ? "abono" : "abonos"} {FREQUENCY_LABEL[plan.frequency]}
               {plan.installments === 1 ? "" : "es"} · precio de contado {moneyShort(plan.cashPrice.toString())}
             </p>
@@ -127,20 +127,20 @@ function PlanBlock({ plan, token, businessName, now }: { plan: Plan; token: stri
           <dl className="grid grid-cols-3 gap-2 text-center">
             <div>
               <dt className="text-xs text-stone-500">Total</dt>
-              <dd className="font-semibold tabular">{moneyShort(totalCents / 100)}</dd>
+              <dd className="text-lg font-bold tabular">{moneyShort(totalCents / 100)}</dd>
             </div>
             <div>
               <dt className="text-xs text-stone-500">Pagado</dt>
-              <dd className="font-semibold tabular text-brand-700">{moneyShort(paidCents / 100)}</dd>
+              <dd className="text-lg font-bold tabular text-brand-700">{moneyShort(paidCents / 100)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-stone-500">Saldo</dt>
-              <dd className={cx("font-semibold tabular", overdueAny && "text-rose-600")}>{moneyShort(saldoCents / 100)}</dd>
+              <dt className="text-xs text-stone-500">Me falta</dt>
+              <dd className={cx("text-lg font-bold tabular", overdueAny && "text-rose-700")}>{moneyShort(saldoCents / 100)}</dd>
             </div>
           </dl>
           <div className="space-y-1.5">
-            <ProgressBar value={paidCents} max={totalCents} tone={overdueAny ? "red" : "green"} />
-            <p className="text-center text-xs text-stone-500 tabular">
+            <ProgressBar value={paidCents} max={totalCents} tone={overdueAny ? "red" : "green"} size="md" label={`Avance de ${plan.concept}`} />
+            <p className="text-center text-xs text-stone-600 tabular">
               {paidItems.length} de {plan.items.length} abonos pagados
             </p>
           </div>
@@ -150,14 +150,14 @@ function PlanBlock({ plan, token, businessName, now }: { plan: Plan; token: stri
           <NextInstallment item={next} plan={plan} token={token} businessName={businessName} now={now} />
         ) : (
           <div className="border-t border-stone-100 bg-brand-50 px-6 py-5 text-center">
-            <p className="font-semibold text-brand-800">¡Liquidaste {plan.concept}! 🎉</p>
+            <p className="text-lg font-bold text-brand-800">¡Liquidaste {plan.concept}!</p>
             <p className="text-sm text-brand-800/80">Ya no debes nada de este plan.</p>
           </div>
         )}
       </Card>
 
       <div className="space-y-2">
-        <h2 className="px-1 text-sm font-semibold text-stone-700">Mis abonos</h2>
+        <h2 className="px-1 text-base font-bold tracking-tight text-stone-800">Mis abonos</h2>
         <Card className="divide-y divide-stone-100 overflow-hidden">
           {plan.items.map((it) => (
             <InstallmentLine key={it.id} item={it} now={now} />
@@ -189,10 +189,10 @@ function NextInstallment({
     <div className={cx("space-y-4 border-t px-6 py-5", overdue ? "border-rose-100 bg-rose-50/60" : "border-stone-100 bg-stone-50/60")}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm font-medium text-stone-600">
             Siguiente abono · {item.number} de {plan.installments}
           </p>
-          <p className="text-3xl font-bold tracking-tight tabular">{money(item.amount.toString())}</p>
+          <p className="text-4xl font-bold tracking-tight tabular">{money(item.amount.toString())}</p>
           <p className={cx("text-sm", overdue ? "font-medium text-rose-700" : "text-stone-600")}>
             {overdue
               ? `Atrasado: venció el ${shortDate(item.dueDate, now)}`
@@ -212,20 +212,11 @@ function NextInstallment({
 
       {live && live.kind === "QR" && live.qrString && (
         <div className="space-y-4">
-          <div className="mx-auto w-fit rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
-            <QrImage value={live.qrString} size={220} />
+          <div className="mx-auto w-fit rounded-3xl bg-white p-4 pb-2 shadow-sm ring-1 ring-stone-200">
+            <QrImage value={live.qrString} size={220} downloadName={`abono-${item.number}-codi.png`} />
           </div>
-          <ol className="space-y-3 text-sm text-stone-700">
-            {STEPS_QR.map((s, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
-                  {i + 1}
-                </span>
-                <span>{s}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-center text-xs text-stone-500">
+          <Steps steps={STEPS_QR} />
+          <p className="text-center text-sm text-stone-500">
             {live.expiresAt ? `Este código vale hasta el ${shortDate(live.expiresAt, now)} a las ${time(live.expiresAt)}. ` : ""}
             <Link href={`/pay/${live.id}`} className="font-medium text-brand-700 underline-offset-2 hover:underline">
               Abrir la página de pago
@@ -235,8 +226,8 @@ function NextInstallment({
       )}
 
       {live && live.kind === "PUSH" && (
-        <div className="space-y-1 rounded-2xl bg-white px-4 py-3 text-sm text-stone-700 ring-1 ring-inset ring-stone-200">
-          <p className="font-medium">📲 Te llegó el cobro a tu celular a las {time(live.createdAt)}.</p>
+        <div className="space-y-1 rounded-2xl bg-white px-4 py-3 text-[0.95rem] text-stone-700 ring-1 ring-inset ring-amber-200">
+          <p className="font-semibold">Te llegó el cobro a tu celular a las {time(live.createdAt)}.</p>
           <p className="text-stone-600">
             Ábrelo en la app de tu banco y acéptalo. Es de {businessName} por {money(item.amount.toString())}. Aquí se marca solo.
           </p>
@@ -244,7 +235,7 @@ function NextInstallment({
       )}
 
       <AccountPayActions token={token} installmentId={item.id} liveKind={live?.kind} />
-      <p className="text-center text-xs text-stone-500">Pagas desde la app de tu banco con CoDi. Sin capturas ni comprobantes.</p>
+      <p className="text-center text-sm text-stone-500">Pagas desde la app de tu banco con CoDi. Sin capturas ni comprobantes.</p>
     </div>
   );
 }
@@ -265,7 +256,7 @@ function InstallmentLine({ item, now }: { item: Item; now: Date }) {
   else chip = <Chip tone="neutral">Pendiente</Chip>;
 
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="flex items-center gap-3 px-4 py-3.5">
       <span
         className={cx(
           "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular",
@@ -275,8 +266,8 @@ function InstallmentLine({ item, now }: { item: Item; now: Date }) {
         {paid ? "✓" : item.number}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cx("text-sm font-medium", paid && "text-stone-500")}>Abono {item.number}</p>
-        <p className="truncate text-xs text-stone-500">
+        <p className={cx("text-[0.95rem] font-semibold", paid && "text-stone-600")}>Abono {item.number}</p>
+        <p className="truncate text-sm text-stone-500">
           {paid && item.paidAt ? (
             <>
               Pagado el {shortDate(item.paidAt, now)}
@@ -288,7 +279,7 @@ function InstallmentLine({ item, now }: { item: Item; now: Date }) {
         </p>
       </div>
       <div className="flex flex-col items-end gap-1">
-        <span className={cx("text-sm font-semibold tabular", paid && "text-stone-500")}>{money(item.amount.toString())}</span>
+        <span className={cx("text-[0.95rem] font-semibold tabular", paid && "text-stone-600")}>{money(item.amount.toString())}</span>
         {chip}
       </div>
     </div>

@@ -5,8 +5,33 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+/*
+ * Paleta de marca Al Corriente. Son variables CSS normales para que el logo (y cualquier pieza fuera de Tailwind) use
+ * exactamente los mismos colores:
+ *   --marca-verde       #027a48  verde principal: botones, marca, "ya pagó"
+ *   --marca-verde-vivo  #12b76a  verde de progreso, confeti e inicio del degradado del logo
+ *   --marca-verde-noche #053321  fondo oscuro de tarjetas destacadas
+ *   --marca-verde-hondo #05603a  final del degradado del logo (brand-800)
+ *   --marca-menta       #ecfdf3  fondos suaves de éxito
+ *   --marca-papel       #f6f4ef  fondo de la app: papel de libreta, cálido
+ *   --marca-tinta       #1c1917  texto principal
+ *   --marca-ambar       #b54708  "esperando pago" (texto); fondo #fffaeb
+ *   --marca-rojo        #c01048  "atrasado" (texto); fondo #fff1f3
+ */
+:root {
+  --marca-verde: #027a48;
+  --marca-verde-vivo: #12b76a;
+  --marca-verde-noche: #053321;
+  --marca-verde-hondo: #05603a;
+  --marca-menta: #ecfdf3;
+  --marca-papel: #f6f4ef;
+  --marca-tinta: #1c1917;
+  --marca-ambar: #b54708;
+  --marca-rojo: #c01048;
+}
+
 @theme {
-  /* Verde Abona: el color de "ya pagó". Es el único acento de la interfaz. */
+  /* Verde Al Corriente: el color de "ya pagó". Es el único acento de la interfaz. */
   --color-brand-50: #ecfdf3;
   --color-brand-100: #d1fadf;
   --color-brand-200: #a6f4c5;
@@ -18,6 +43,9 @@
   --color-brand-800: #05603a;
   --color-brand-900: #054f31;
   --color-brand-950: #053321;
+
+  /* Fondo "papel de libreta" */
+  --color-paper: #f6f4ef;
 
   --animate-pop: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   --animate-rise: rise 0.4s ease-out both;
@@ -64,7 +92,29 @@ html {
 }
 
 body {
-  @apply bg-stone-100 text-stone-900 font-sans antialiased;
+  @apply bg-paper text-stone-900 font-sans antialiased;
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--marca-verde-noche);
+}
+
+/* Foco visible y consistente en toda la app (teclado y lectores de pantalla). */
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand-600);
+  outline-offset: 2px;
+  border-radius: 0.75rem;
+}
+:where(input, select, textarea):focus-visible {
+  outline-offset: 0;
+}
+
+/* Los dedos no deben pegarle a dos cosas a la vez. */
+button,
+summary,
+label {
+  touch-action: manipulation;
 }
 
 /* Números de dinero alineados */
@@ -78,5 +128,6 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
