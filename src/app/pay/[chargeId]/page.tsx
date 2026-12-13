@@ -57,7 +57,9 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
   const expired = c.status === "EXPIRED" || (c.status === "PENDING" && c.expiresAt !== null && c.expiresAt < now);
   const paid = c.status === "PAID";
   const failed = c.status === "FAILED";
-  const pending = !paid && !expired && !failed;
+  // El abono se pagó por otro lado (otro cobro o en efectivo): este ya no se debe pagar.
+  const cancelled = c.status === "CANCELLED";
+  const pending = !paid && !expired && !failed && !cancelled;
 
   return (
     <>
@@ -86,6 +88,8 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
               <Chip tone="green">Pagado</Chip>
             ) : expired ? (
               <Chip tone="neutral">Este cobro ya venció</Chip>
+            ) : cancelled ? (
+              <Chip tone="green">Este abono ya está pagado</Chip>
             ) : failed ? (
               <Chip tone="red">No se completó</Chip>
             ) : (
@@ -125,6 +129,12 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
                 ? `Tienes hasta ${daysFromToday(c.expiresAt, now) === 0 ? "hoy" : `el ${shortDate(c.expiresAt, now)}`} a las ${time(c.expiresAt)} para pagar. `
                 : ""}Esta página se actualiza sola cuando entre tu pago.
             </p>
+          </div>
+        )}
+
+        {cancelled && (
+          <div className="border-t border-stone-100 px-6 py-5 text-center text-sm text-stone-600">
+            Este abono ya quedó pagado. No lo pagues otra vez; si te llega este cobro en tu banco, recházalo.
           </div>
         )}
 

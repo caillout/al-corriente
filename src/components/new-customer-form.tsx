@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createCustomerWithPlan, type FormState } from "@/lib/actions";
+import { createCustomerWithPlan, createPlanForCustomer, type FormState } from "@/lib/actions";
+import { MAX_PAYMENTS, cashMismatch, parseMoneyInput, paymentsFit } from "@/lib/plan-rules";
 import { dueDates, splitCents, type Frequency } from "@/lib/schedule";
 import { FREQUENCY_LABEL, money, shortDate } from "@/lib/format";
 import { Card, Field, NoCreditNote, Spinner, btn, cx, inputClass, optionCard } from "@/components/ui";
@@ -27,15 +28,15 @@ const FREQS: { value: Frequency; label: string; hint: string }[] = [
   { value: "MONTHLY", label: "Mensual", hint: "mismo día" },
 ];
 
-function parseMoney(s: string): number | null {
-  const clean = s.replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
-  const n = Number(clean);
-  return n >= 1 ? n : null;
-}
-
-export function NewCustomerForm({ today }: { today: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(createCustomerWithPlan, {});
+/**
+ * Alta de cliente + plan. Con `customer`, es "Nuevo plan" para un cliente que ya existe:
+ * no se vuelven a pedir nombre, celular ni consentimiento.
+ */
+export function NewCustomerForm({ today, customer }: { today: string; customer?: { id: string; name: string } }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    customer ? createPlanForCustomer.bind(null, customer.id) : createCustomerWithPlan,
+    {},
+  );
   const v = state.values ?? {};
   const fe = state.fieldErrors ?? {};
 
@@ -45,19 +46,14 @@ export function NewCustomerForm({ today }: { today: string }) {
   const [frequency, setFrequency] = useState<Frequency>((v.frequency as Frequency) ?? "WEEKLY");
   const [startDate, setStartDate] = useState(v.startDate ?? today);
 
-  const totalNum = parseMoney(total);
-  const cashNum = parseMoney(cashPrice);
+  const totalNum = parseMoneyInput(total);
+  const cashNum = parseMoneyInput(cashPrice);
   const totalCents = totalNum !== null ? Math.round(totalNum * 100) : null;
   const cashCents = cashNum !== null ? Math.round(cashNum * 100) : null;
-  const mismatch =
-    totalCents !== null && cashCents !== null && totalCents !== cashCents
-      ? totalCents > cashCents
-        ? "Al Corriente no permite intereses ni recargos: el total debe ser igual al precio de contado"
-        : "El total debe ser igual al precio de contado"
-      : undefined;
+  const mismatch = totalCents !== null && cashCents !== null ? cashMismatch(totalCents, cashCents) : undefined;
   const countNum = /^\d+$/.test(count) ? Number(count) : null;
   const canPreview =
-    totalNum !== null && countNum !== null && countNum >= 1 && countNum <= 120 && Math.round(totalNum * 100) >= countNum && /^\d{4}-\d{2}-\d{2}$/.test(startDate);
+    totalNum !== null && countNum !== null && countNum >= 1 && countNum <= MAX_PAYMENTS && paymentsFit(Math.round(totalNum * 100), countNum) && /^\d{4}-\d{2}-\d{2}$/.test(startDate);
   const preview = canPreview
     ? (() => {
         const cents = splitCents(Math.round(totalNum! * 100), countNum!);
@@ -68,50 +64,52 @@ export function NewCustomerForm({ today }: { today: string }) {
 
   return (
     <form action={action} className="space-y-5" noValidate>
-      <Card className="space-y-5 p-5 sm:p-6">
-        <StepTitle n={1} title="¿Quién te va a pagar?">
-          Con su celular le mandamos el cobro CoDi directo a la app de su banco.
-        </StepTitle>
-        <Field label="Nombre" htmlFor="name" error={fe.name}>
-          <input id="name" name="name" defaultValue={v.name} autoComplete="off" autoCapitalize="words" placeholder="Ej. Antonio Ramírez" className={inputClass} aria-invalid={!!fe.name} />
-        </Field>
-        <Field label="Celular" htmlFor="phone" error={fe.phone} hint="10 dígitos, el que tiene ligado a su banco">
-          <input
-            id="phone"
-            name="phone"
-            defaultValue={v.phone}
-            type="tel"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="442 123 4567"
-            className={inputClass}
-            aria-invalid={!!fe.phone}
-          />
-        </Field>
-        <div className="space-y-1.5">
-          <label
-            htmlFor="consent"
-            className={cx(
-              "flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 ring-1 ring-inset transition has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-300",
-              fe.consent ? "bg-rose-50/60 ring-rose-300" : "bg-stone-50 ring-stone-200",
-            )}
-          >
+      {!customer && (
+        <Card className="space-y-5 p-5 sm:p-6">
+          <StepTitle n={1} title="¿Quién te va a pagar?">
+            Con su celular le mandamos el cobro CoDi directo a la app de su banco.
+          </StepTitle>
+          <Field label="Nombre" htmlFor="name" error={fe.name}>
+            <input id="name" name="name" defaultValue={v.name} autoComplete="off" autoCapitalize="words" placeholder="Ej. Antonio Ramírez" className={inputClass} aria-invalid={!!fe.name} />
+          </Field>
+          <Field label="Celular" htmlFor="phone" error={fe.phone} hint="10 dígitos, el que tiene ligado a su banco">
             <input
-              id="consent"
-              name="consent"
-              type="checkbox"
-              defaultChecked={v.consent === "on"}
-              className="mt-0.5 size-5 shrink-0 accent-brand-700"
-              aria-invalid={!!fe.consent}
+              id="phone"
+              name="phone"
+              defaultValue={v.phone}
+              type="tel"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="442 123 4567"
+              className={inputClass}
+              aria-invalid={!!fe.phone}
             />
-            <span className="text-[0.95rem] text-stone-800">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
-          </label>
-          {fe.consent && <p className="text-sm font-medium text-rose-700">{fe.consent}</p>}
-        </div>
-      </Card>
+          </Field>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="consent"
+              className={cx(
+                "flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 ring-1 ring-inset transition has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-300",
+                fe.consent ? "bg-rose-50/60 ring-rose-300" : "bg-stone-50 ring-stone-200",
+              )}
+            >
+              <input
+                id="consent"
+                name="consent"
+                type="checkbox"
+                defaultChecked={v.consent === "on"}
+                className="mt-0.5 size-5 shrink-0 accent-brand-700"
+                aria-invalid={!!fe.consent}
+              />
+              <span className="text-[0.95rem] text-stone-800">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
+            </label>
+            {fe.consent && <p className="text-sm font-medium text-rose-700">{fe.consent}</p>}
+          </div>
+        </Card>
+      )}
 
       <Card className="space-y-5 p-5 sm:p-6">
-        <StepTitle n={2} title="¿Qué te va a pagar?">
+        <StepTitle n={customer ? 1 : 2} title="¿Qué te va a pagar?">
           Al Corriente arma el calendario y reparte los centavos para que cuadre exacto.
         </StepTitle>
         <Field label="Concepto" htmlFor="concept" error={fe.concept} hint="Así lo va a ver tu cliente en su banco">
@@ -212,7 +210,7 @@ export function NewCustomerForm({ today }: { today: string }) {
       </Card>
 
       <Card className={cx("space-y-1 p-5 transition sm:p-6", !preview && "bg-white/70")}>
-        <StepTitle n={3} title="Así queda el plan" />
+        <StepTitle n={customer ? 2 : 3} title="Así queda el plan" />
         {preview ? (
           <div className="space-y-4 pt-2 animate-rise">
             <p className="text-lg font-semibold leading-snug">

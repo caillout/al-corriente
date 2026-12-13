@@ -153,6 +153,44 @@ export async function getCustomerDetail(customerId: string, businessId: string) 
   });
 }
 
+/**
+ * Pagos de más que el negocio todavía no devuelve (Charge PAID con duplicate = true y sin refundedAt).
+ * `customerId` limita a un cliente.
+ */
+export async function getUnrefundedDuplicates(businessId: string, customerId?: string) {
+  const rows = await db.charge.findMany({
+    where: {
+      duplicate: true,
+      status: "PAID",
+      refundedAt: null,
+      installment: { plan: { customer: { businessId, ...(customerId ? { id: customerId } : {}) } } },
+    },
+    orderBy: { paidAt: "asc" },
+    select: {
+      id: true,
+      amount: true,
+      paidAt: true,
+      createdAt: true,
+      installment: {
+        select: {
+          number: true,
+          plan: { select: { concept: true, installments: true, customer: { select: { id: true, name: true } } } },
+        },
+      },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    cents: toCents(r.amount),
+    paidAt: r.paidAt ?? r.createdAt,
+    number: r.installment.number,
+    of: r.installment.plan.installments,
+    concept: r.installment.plan.concept,
+    customerId: r.installment.plan.customer.id,
+    customerName: r.installment.plan.customer.name,
+  }));
+}
+
 /** Lo mínimo que necesita ver el cliente final. Nada de teléfonos, ids internos ni CLABE. */
 export async function getPublicCharge(chargeId: string) {
   const charge = await db.charge.findUnique({
@@ -240,6 +278,7 @@ export async function getCustomerAccount(token: string) {
                   status: true,
                   numRef: true,
                   peyCodiId: true,
+                  duplicate: true,
                   qrString: true,
                   expiresAt: true,
                   paidAt: true,
@@ -253,8 +292,14 @@ export async function getCustomerAccount(token: string) {
     },
   });
   if (!customer) return null;
+  // Pagos de más que el negocio le tiene que devolver (solo el monto, nada interno).
+  const owed = await db.charge.findMany({
+    where: { duplicate: true, status: "PAID", refundedAt: null, installment: { plan: { customerId: customer.id } } },
+    select: { amount: true },
+  });
   return {
     customerId: customer.id,
+    owedCents: owed.reduce((a, c) => a + toCents(c.amount), 0),
     firstName: firstName(customer.name),
     businessName: customer.business.name,
     plans: customer.plans,

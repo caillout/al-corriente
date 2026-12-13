@@ -114,6 +114,7 @@ enum ChargeStatus {
   PAID
   EXPIRED
   FAILED
+  CANCELLED // el abono se pagó por otro lado; en Pey sigue vivo hasta que vence (no hay endpoint para cancelar)
 }
 
 model Charge {
@@ -131,11 +132,16 @@ model Charge {
   expiresAt        DateTime?
   status           ChargeStatus @default(PENDING)
   paidAt           DateTime?
+  // Pago de más: entró dinero para un abono que ya estaba pagado (QR pagado dos veces, push + QR, etc.).
+  // El negocio se lo devuelve al cliente por transferencia y lo marca con refundedAt.
+  duplicate        Boolean      @default(false)
+  refundedAt       DateTime?
   rawWebhook       Json?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
   @@index([installmentId])
+  @@index([duplicate, refundedAt])
 }
 
 // Idempotencia: cada evento de Pey (header webhook-id) se procesa una sola vez.

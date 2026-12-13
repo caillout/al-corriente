@@ -8,6 +8,7 @@ import { PaidCelebration } from "@/components/celebration";
 import { CashPaymentButton } from "@/components/cash-payment-button";
 import { ChargeActions } from "@/components/charge-actions";
 import { CopyButton } from "@/components/copy-button";
+import { DeleteCustomerButton, RefundButton } from "@/components/customer-actions";
 import { DemoAdvance } from "@/components/demo-advance";
 import { QrImage } from "@/components/qr-image";
 import {
@@ -22,7 +23,7 @@ import {
   btn,
   cx,
 } from "@/components/ui";
-import { getBusiness, getCustomerDetail, summarizeItems } from "@/lib/queries";
+import { getBusiness, getCustomerDetail, getUnrefundedDuplicates, summarizeItems } from "@/lib/queries";
 import {
   FREQUENCY_LABEL,
   daysFromToday,
@@ -36,7 +37,7 @@ import {
   time,
 } from "@/lib/format";
 import { getBaseUrl } from "@/lib/url";
-import { expireStaleCharges } from "@/lib/charges";
+import { PUSH_RESEND_AFTER_MS, expireStaleCharges } from "@/lib/charges";
 import { MAX_REMINDERS } from "@/lib/cobros";
 import { demoModeEnabled } from "@/lib/demo";
 
@@ -96,7 +97,7 @@ async function CustomerDetail({
   const business = await getBusiness();
   // Si algún cobro venció sin pagarse, el abono regresa a "atrasado" antes de pintar.
   await expireStaleCharges({ customerId: id });
-  const customer = await getCustomerDetail(id, business.id);
+  const [customer, duplicates] = await Promise.all([getCustomerDetail(id, business.id), getUnrefundedDuplicates(business.id, id)]);
   if (!customer) {
     return (
       <Card className="px-6 py-10 text-center">
@@ -112,7 +113,7 @@ async function CustomerDetail({
   const baseUrl = await getBaseUrl();
   const allItems = customer.plans.flatMap((p) => p.items);
   const summary = summarizeItems(allItems, now);
-  const waiting = allItems.some((it) => it.status !== "PAID" && isLive(it.charges[0], now));
+  const waiting = allItems.some((it) => it.status !== "PAID" && it.charges.some((c) => isLive(c, now)));
   const accountUrl = `${baseUrl}/c/${customer.accessToken}`;
   const accountText = `Hola ${firstName(customer.name)}, te comparto tu cuenta con ${customer.business.name}. Ahí ves cuánto llevas pagado, tus abonos con su folio CoDi y puedes pagar el siguiente: ${accountUrl}`;
   const showDemo = demoModeEnabled();
@@ -190,6 +191,23 @@ async function CustomerDetail({
         </PaidCelebration>
       )}
 
+      {duplicates.length > 0 && (
+        <Card className="space-y-3 bg-rose-50 p-5 ring-1 ring-inset ring-rose-300">
+          {duplicates.map((d) => (
+            <div key={d.id} className="space-y-2">
+              <p className="font-semibold text-rose-800">
+                Pagó dos veces, devuélvele <span className="tabular">{money(d.cents / 100)}</span>
+              </p>
+              <p className="text-sm text-rose-900/80">
+                Le entró un segundo pago del abono {d.number} de {d.of} ({d.concept}) el {shortDate(d.paidAt, now)} a las {time(d.paidAt)}.
+                Regrésaselo por transferencia o en efectivo y márcalo aquí.
+              </p>
+              <RefundButton chargeId={d.id} amountLabel={money(d.cents / 100)} />
+            </div>
+          ))}
+        </Card>
+      )}
+
       {sp.nuevo === "1" && !recent && (
         <div className="animate-rise rounded-3xl bg-brand-50 px-5 py-4 text-brand-900 ring-1 ring-inset ring-brand-200">
           <p className="font-semibold">¡Listo! El plan de {firstName(customer.name)} ya está armado.</p>
@@ -212,6 +230,13 @@ async function CustomerDetail({
           showDemo={showDemo}
         />
       ))}
+
+      <div className="space-y-2">
+        <Link href={`/clientes/${customer.id}/plan-nuevo`} className={cx(btn.secondary, "w-full")}>
+          + Nuevo plan para {firstName(customer.name)}
+        </Link>
+        <DeleteCustomerButton customerId={customer.id} name={customer.name} />
+      </div>
     </div>
   );
 }
@@ -291,13 +316,17 @@ function InstallmentRow({
   featured: boolean;
 }) {
   const paid = item.status === "PAID";
-  const charge = item.charges[0];
-  const live = !paid && isLive(charge, now);
+  // Puede haber a la vez un cobro al celular y un QR esperando pago: mostramos los dos.
+  const livePush = paid ? undefined : item.charges.find((c) => c.kind === "PUSH" && isLive(c, now));
+  const liveQr = paid ? undefined : item.charges.find((c) => c.kind === "QR" && !!c.qrString && isLive(c, now));
+  const live = !!(livePush || liveQr);
+  const charge = liveQr ?? livePush ?? item.charges[0];
+  const resendAt = livePush ? new Date(livePush.createdAt.getTime() + PUSH_RESEND_AFTER_MS) : undefined;
   const overdue = !paid && item.dueDate < startOfTodayMX(now);
   const dueToday = !paid && daysFromToday(item.dueDate, now) === 0;
   const lastFailed = !paid && !live && charge && charge.status !== "PAID";
   const reminders = item._count.charges;
-  const paidCharge = item.charges.find((c) => c.status === "PAID");
+  const paidCharge = item.charges.find((c) => c.status === "PAID" && !c.duplicate);
   const folio = paidCharge ? (paidCharge.peyCodiId ?? paidCharge.numRef) : null;
 
   let chip;
@@ -370,18 +399,26 @@ function InstallmentRow({
     <div className="mt-4 space-y-3">
       {live && charge && (
         <div className="space-y-3 rounded-2xl bg-amber-50/70 p-4 ring-1 ring-inset ring-amber-200">
-          {charge.kind === "QR" && charge.qrString ? (
+          {liveQr?.qrString && (
             <div className="flex flex-col items-center gap-2 text-center">
               <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
-                <QrImage value={charge.qrString} size={200} />
+                <QrImage value={liveQr.qrString} size={200} />
               </div>
               <p className="text-sm text-stone-700">Que lo escanee desde la app de su banco (CoDi). En cuanto pague, aquí se marca solo.</p>
             </div>
-          ) : (
-            <p className="text-sm text-stone-700">
-              📲 Le llegó el cobro CoDi a su celular a las {time(charge.createdAt)}. En cuanto lo acepte en la app de su banco, aquí se marca
-              solo.
-            </p>
+          )}
+          {livePush && (
+            <div className="space-y-1">
+              <p className="text-sm text-stone-700">
+                📲 Le llegó el cobro CoDi a su celular a las {time(livePush.createdAt)}. En cuanto lo acepte en la app de su banco, aquí se
+                marca solo.
+              </p>
+              <p className="text-xs text-stone-500">
+                Si lo rechazó o no lo ve, su banco no nos avisa: el cobro sigue esperando hasta que vence.{" "}
+                {resendAt && resendAt > now ? `A partir de las ${time(resendAt)} puedes reenviarlo` : "Ya puedes reenviarlo"}
+                {liveQr ? "." : " o mostrarle un QR."}
+              </p>
+            </div>
           )}
           {charge.expiresAt && (
             <p className="text-xs text-stone-500">
@@ -409,10 +446,19 @@ function InstallmentRow({
       )}
       {lastFailed && (
         <p className="text-sm text-stone-500">
-          {charge.status === "FAILED" ? "El último cobro no se pudo completar." : "El último cobro venció sin pagarse."} Puedes mandar otro.
+          {charge.status === "FAILED"
+            ? "El último cobro no se pudo completar."
+            : "El último cobro venció sin pagarse (si lo rechazó en su banco, así se ve: el banco no nos avisa)."}{" "}
+          Puedes mandar otro.
         </p>
       )}
-      <ChargeActions installmentId={item.id} again={live} />
+      <ChargeActions
+        installmentId={item.id}
+        pushWaiting={!!livePush}
+        resendReady={!!resendAt && resendAt <= now}
+        resendAtLabel={resendAt ? time(resendAt) : undefined}
+        qrLive={!!liveQr}
+      />
       {!live && (
         <a href={waLink(customer.phone, text)} target="_blank" rel="noopener noreferrer" className={cx(btn.ghost, "w-full text-[#128C4B]")}>
           <WhatsAppIcon /> Mandar recordatorio por WhatsApp
