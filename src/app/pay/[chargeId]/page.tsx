@@ -6,6 +6,7 @@ import { PaidCelebration } from "@/components/celebration";
 import { QrImage } from "@/components/qr-image";
 import { Card, Chip, Logo, PeyFooter, Skeleton } from "@/components/ui";
 import { getPublicCharge } from "@/lib/queries";
+import { reconcilePendingCharges } from "@/lib/charges";
 import { daysFromToday, money, shortDate, time } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ const STEPS_QR = [
 async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["params"] }) {
   const { chargeId } = await params;
   await connection();
+  await reconcilePendingCharges({ chargeId });
   const c = await getPublicCharge(chargeId);
   if (!c) {
     return (

@@ -4,7 +4,8 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import type { Charge, ChargeOrigin, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { createPushCharge, createQrCharge, PeyError } from "@/lib/pey";
+import { createPushCharge, createQrCharge, getTransaction, listQrTransactions, PeyError } from "@/lib/pey";
+import { processPeyEvent } from "@/lib/webhook";
 
 export type ChargeKind = "PUSH" | "QR";
 
@@ -28,7 +29,7 @@ function newNumRef(): string {
 }
 
 function buildConcept(number: number, total: number, concept: string): string {
-  return `Abono ${number}/${total} ${concept}`.replace(/\s+/g, " ").trim().slice(0, 40);
+  return `Abono ${number} de ${total} ${concept}`.replace(/\s+/g, " ").trim().slice(0, 40);
 }
 
 /** Teléfono a 10 dígitos (quita espacios, guiones y lada +52 / 52 / 521). */
@@ -166,6 +167,64 @@ export async function sendInstallmentCharge(
 }
 
 /**
+ * Respaldo del webhook: le pregunta a Pey por los cobros que siguen pendientes (o que
+ * vencieron hace poco) y, si ya se pagaron, los aplica con la misma lógica idempotente
+ * del webhook (eventId "reconcile:<transactionId>"). Así un aviso perdido no deja un
+ * abono pagado como pendiente. Nunca lanza: si Pey falla, se reintenta en la siguiente carga.
+ */
+export async function reconcilePendingCharges(
+  scope: { customerId?: string; planId?: string; chargeId?: string } = {},
+  now: Date = new Date(),
+): Promise<number> {
+  if (!process.env.PEY_API_KEY) return 0;
+  const where: Prisma.ChargeWhereInput = {
+    OR: [
+      { status: "PENDING" },
+      { status: "EXPIRED", updatedAt: { gte: new Date(now.getTime() - 48 * 3600_000) } },
+    ],
+    AND: [{ OR: [{ peyTransactionId: { not: null } }, { peyQrId: { not: null } }] }],
+  };
+  if (scope.chargeId) where.id = scope.chargeId;
+  if (scope.planId) where.installment = { planId: scope.planId };
+  if (scope.customerId) where.installment = { plan: { customerId: scope.customerId } };
+
+  const charges = await db.charge.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, kind: true, peyTransactionId: true, peyQrId: true },
+  });
+
+  let applied = 0;
+  for (const c of charges) {
+    try {
+      let paid: { id: string; amount?: number; datePaid?: number | null; metadata?: Record<string, unknown> | null } | undefined;
+      let type: "codi.pn.payment_received" | "codi.qr.payment_received" = "codi.pn.payment_received";
+      if (c.kind === "QR" && c.peyQrId) {
+        type = "codi.qr.payment_received";
+        paid = (await listQrTransactions(c.peyQrId)).find((t) => t.status === "PAID");
+      } else if (c.peyTransactionId) {
+        const t = await getTransaction(c.peyTransactionId);
+        if (t.status === "PAID") paid = t;
+      }
+      if (!paid) continue;
+      const r = await processPeyEvent(`reconcile:${paid.id}`, {
+        type,
+        transactionId: paid.id,
+        ...(type === "codi.qr.payment_received" ? { codiQrId: c.peyQrId } : {}),
+        amount: paid.amount,
+        datePaid: paid.datePaid ?? undefined,
+        metadata: { ...(paid.metadata ?? {}), chargeId: c.id },
+      });
+      if (r.status === "paid") applied++;
+    } catch (err) {
+      console.warn(`[reconcile] no se pudo consultar Pey para Charge ${c.id}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return applied;
+}
+
+/**
  * Cobros que vencieron sin pagarse: Charge PENDING con expiresAt ya pasado -> EXPIRED,
  * y su abono regresa a PENDING (si ya no le queda otro cobro vigente). Así el abono
  * vuelve a verse "atrasado" y el cobro diario puede mandar el siguiente recordatorio.
@@ -175,6 +234,8 @@ export async function expireStaleCharges(
   scope: { customerId?: string; planId?: string } = {},
   now: Date = new Date(),
 ): Promise<{ expiredCharges: number; reopenedInstallments: number }> {
+  // Antes de dar algo por vencido, confirma con Pey que no se haya pagado ya.
+  await reconcilePendingCharges(scope, now);
   const instScope: Prisma.InstallmentWhereInput = {};
   if (scope.planId) instScope.planId = scope.planId;
   if (scope.customerId) instScope.plan = { customerId: scope.customerId };

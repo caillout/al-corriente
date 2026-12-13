@@ -245,3 +245,29 @@ export async function registerBankAccount(input: RegisterBankAccountInput): Prom
 export async function getBankAccount(id: string): Promise<PeyBankAccount> {
   return peyFetch("GET", `/bank-account/${encodeURIComponent(id)}`, bankAccountSchema);
 }
+
+// ---------- Consulta de transacciones (respaldo si el webhook no llega) ----------
+
+const transactionSchema = z
+  .object({
+    id: z.string().min(1),
+    status: z.string(),
+    amount: z.coerce.number().optional(),
+    datePaid: z.coerce.number().nullish(),
+    metadata: z.record(z.string(), z.unknown()).nullish(),
+  })
+  .passthrough();
+export type PeyTransaction = z.infer<typeof transactionSchema>;
+
+const transactionListSchema = z.object({ items: z.array(transactionSchema) }).passthrough();
+
+/** GET /transaction/{id}: estado de una transacción (p. ej. el transactionId de un push). */
+export async function getTransaction(id: string): Promise<PeyTransaction> {
+  return peyFetch("GET", `/transaction/${encodeURIComponent(id)}`, transactionSchema);
+}
+
+/** GET /transaction/codi/qr/{id}: pagos hechos a un QR CoDi. */
+export async function listQrTransactions(qrId: string): Promise<PeyTransaction[]> {
+  const r = await peyFetch("GET", `/transaction/codi/qr/${encodeURIComponent(qrId)}`, transactionListSchema);
+  return r.items;
+}
