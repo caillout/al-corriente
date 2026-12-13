@@ -1,37 +1,34 @@
 # Abona
 
-> Nombre provisional. Proyecto para el **Hackatón México** (CoDi + API de Pey). Cierre: **15 de diciembre de 2026, 23:59, hora de CDMX**.
+> Proyecto para el **Hackatón México** (CoDi + API de Pey). Cierre: **15 de diciembre de 2026, 23:59, hora de CDMX**.
 
-Abona es una herramienta de cobranza para negocios chicos que venden en abonos o cobran cada mes: mueblerías que fían, rentas, colegiaturas, gimnasios. El negocio registra a su cliente y su plan de pagos. En cada fecha de pago, Abona genera un cobro CoDi con la API de Pey y se lo manda al cliente. Cuando el pago entra, se refleja solo.
+**Abona: la libreta de abonos que comparten el negocio y el cliente.** Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Abona no presta, no retiene dinero y no cobra intereses.
 
-Se acabaron las libretas, las capturas de transferencia por WhatsApp y el "¿ya te pagó Don Toño?".
+Está pensada para la mueblería o tienda de barrio que vende en abonos (también sirve para rentas, colegiaturas o gimnasios). El negocio da de alta al cliente y su plan; en cada fecha **le llega al celular** el cobro CoDi, el cliente lo aprueba en la app de su banco y **se marca solo**. El cliente tiene su propio link, "Mi cuenta con Mueblería López", donde ve lo mismo que el negocio.
 
 ---
 
 ## El problema
 
-Si tienes un negocio chico y das crédito o cobras rentas, cobrar es la parte más cansada:
+- La libreta de papel es la única "verdad" y el cliente no la ve: cada abono se discute ("yo ya te pagué").
+- El cliente tiene que pedir la CLABE, escribir el concepto y mandar una captura. La mitad de las veces se le olvida.
+- Saber quién va al corriente y quién no lo resuelve una libreta o un Excel que nadie actualiza.
 
-- El cliente tiene que pedirte la CLABE, escribir el concepto y mandarte una captura. La mitad de las veces se le olvida.
-- Si te paga en efectivo o en tienda de conveniencia, pierdes tiempo, comisiones o las dos cosas.
-- Saber quién va al corriente y quién no lo vuelve a resolver la libreta o un Excel que nadie actualiza.
+## Qué hace Abona
 
-Del lado del cliente también estorba: pagar un abono no debería costarle más esfuerzo que aceptar una notificación.
-
-## La solución
-
-1. El negocio da de alta al cliente: nombre, teléfono, monto total, número de pagos y frecuencia.
-2. Abona arma el calendario de pagos.
-3. En cada fecha, Abona genera un **mensaje de cobro CoDi** (link de pago o QR) por la API de Pey, ya con el monto y la referencia. El dinero entra **directo a la cuenta del negocio**.
-4. El cliente abre el link, lo acepta en la app de su banco y listo.
-5. Pey avisa por **webhook** el resultado del cobro. Abona marca el pago, actualiza el saldo y suspende los recordatorios.
-6. El negocio ve en un tablero quién va al corriente, quién trae atraso y cuánto falta por cobrar.
+1. **Alta del cliente y su plan**: nombre, celular (con su consentimiento para recibir cobros CoDi), precio de contado, número de pagos y frecuencia. Abona arma el calendario.
+2. **El cobro llega solo en la fecha**: cada mañana Abona manda el cobro CoDi de los abonos que vencen (API de Pey). Es una solicitud que el cliente aprueba en dos toques, no un cargo automático. El dinero entra **directo a la cuenta del negocio**.
+3. **Si no paga, Abona reacciona**: el cobro vence, el abono se pinta **atrasado** en rojo y se manda un recordatorio: primero le llega al celular, después un QR con link para WhatsApp. Máximo 3 recordatorios por abono y uno por día.
+4. **Libreta compartida**: el cliente abre su link privado `/c/<token>` y ve total, pagado, saldo, cada abono con su folio CoDi y el botón **"Pagar este abono"** (QR) o **"Mándamelo al celular"**.
+5. **Pagos en efectivo**: el negocio puede registrar un abono pagado en efectivo para que el saldo no mienta.
+6. Pey avisa por **webhook**; el tablero y la página del cliente se actualizan solos.
 
 ## Qué NO es
 
-- **No presta dinero.** Abona solo cobra deudas que el negocio ya tiene con sus clientes.
-- **No toca el dinero.** Cada cobro se liquida en la cuenta del negocio, nunca en la del proyecto. (El reglamento prohíbe concentrar pagos de terceros en la cuenta propia del proyecto.)
-- **No cobra tarjetas de banco ni departamentales.** Esos cobros solo los puede generar el emisor.
+- **No presta dinero ni cobra intereses.** El total en abonos debe ser igual al precio de contado; la app no deja guardar recargos ("Sin intereses ni recargos. Abona no presta ni retiene dinero.").
+- **No toca el dinero.** Cada cobro se liquida en la cuenta del negocio, nunca en la del proyecto.
+- **No es un cargo automático.** Cada cobro CoDi es una solicitud que el cliente aprueba en la app de su banco.
+- **No es buró.** No hay calificaciones ni historial compartido entre negocios.
 
 > Pendiente: confirmar con legal@pey.mx que el caso de uso (cobranza de abonos ya pactados, sin otorgar crédito) entra en las reglas.
 
@@ -92,18 +89,19 @@ Business
   id, name, email, peyApiKey (cifrada) / peyAccountId, createdAt
 
 Customer
-  id, businessId, name, phone, notes, createdAt
+  id, businessId, name, phone, notes, accessToken (link /c/<token>), consentAt, createdAt
 
 PaymentPlan
-  id, customerId, concept, totalAmount, installments,
+  id, customerId, concept, totalAmount, cashPrice (= totalAmount), installments,
   frequency (WEEKLY | BIWEEKLY | MONTHLY), startDate, status
 
 Installment
   id, planId, number, amount, dueDate,
-  status (PENDING | SENT | PAID | FAILED | EXPIRED | OVERDUE), paidAt
+  status (PENDING | SENT | PAID | FAILED | EXPIRED), paidAt, method (CODI | CASH)
 
 Charge
-  id, installmentId, peyChargeId, paymentUrl, qrData,
+  id, installmentId, kind (PUSH | QR), origin (BUSINESS | CUSTOMER | AUTO), numRef,
+  peyTransactionId, peyCodiId, peyQrId, qrString, expiresAt,
   status, rawWebhook (json), createdAt, updatedAt
 
 WebhookEvent
@@ -121,6 +119,7 @@ WebhookEvent
 | GET | `/api/cron/cobros` | Genera los cobros que vencen hoy (protegido con `CRON_SECRET`) |
 | POST | `/api/webhooks/pey` | Recibe el resultado del cobro desde Pey |
 | GET | `/pay/:chargeId` | Página pública para el cliente con el link o QR |
+| GET | `/c/:token` | "Mi cuenta": libreta compartida del cliente (saldo, folios, pagar el siguiente) |
 
 ## Flujo del webhook
 
@@ -142,7 +141,23 @@ PEY_API_BASE_URL=       # sandbox o producción, según docs de Pey
 PEY_WEBHOOK_SECRET=     # para verificar firmas
 CRON_SECRET=            # protege /api/cron/cobros
 APP_URL=                # URL pública (ej. https://abona.vercel.app)
+ADMIN_PASSWORD=         # contraseña del tablero del negocio
+SESSION_SECRET=         # firma de la cookie de sesión
+DEMO_MODE=true          # muestra la caja "Modo demo" (en desarrollo siempre aparece)
+SEED_DEMO_PHONE=        # opcional: celular del "Cliente de Prueba" del seed (abonos de $0.01)
 ```
+
+## Cobro diario y recordatorios (`src/lib/cobros.ts`)
+
+`runCobros()` lo llaman `/api/cron/cobros` (Vercel Cron, 9:00 CDMX) y el botón del modo demo:
+
+1. **Vence cobros**: todo `Charge` PENDING con `expiresAt` pasado queda `EXPIRED` y su abono vuelve a `PENDING` (se ve "atrasado" si ya pasó la fecha). Lo mismo se hace al abrir la ficha del cliente o `/c/<token>`.
+2. **Manda cobros** de los abonos que vencen hoy o antes sin cobro vigente. Intento 1: push al celular (si falla, QR). Intentos 2 y 3: QR, con link para WhatsApp en la ficha del cliente.
+3. **Tope**: 3 recordatorios por abono (`Charge.origin = AUTO`, sin contar los FAILED) y máximo 1 por día.
+
+**Modo demo** (`DEMO_MODE=true`): en la ficha del cliente, "Adelantar al siguiente vencimiento" mueve las fechas del plan para que el siguiente abono venza hoy (o, si ya vencía hoy, quede atrasado), da por vencidos los cobros pendientes y corre el cobro del día solo para ese plan. **Manda un cobro real** por el monto del abono.
+
+**Página del cliente** (`/c/<token>`): pública solo con link (token aleatorio de 192 bits en `Customer.accessToken`). Reutiliza el cobro vigente en vez de crear otro, permite reenviar al celular después de 3 minutos y tiene un tope de 6 cobros por hora por cliente.
 
 > ⚠️ Antes de programar la integración, revisar en la documentación de Pey (pey.build): endpoint para crear cobros, formato del webhook, cómo se firma, estados posibles y si cada negocio necesita su propia cuenta o si existen cuentas conectadas. Ajustar el modelo `Business` según eso.
 
@@ -205,9 +220,9 @@ Para probar webhooks en local, exponer el puerto con `ngrok http 3000` o `cloudf
 
 | Día | Qué |
 |---|---|
-| Sáb 13 / Dom 14 | Registro en pey.build, leer docs, correo a legal. Scaffold, base de datos, alta de clientes y planes. Primer cobro real con la API. |
-| Lun 14 | Webhook, tablero, página de pago, deploy a producción. Probar un cobro completo con dinero real (monto mínimo). |
-| Mar 15 | Pulir UI, grabar video, escribir descripción e instrucciones. **Enviar antes de las 20:00** para tener margen. |
+| Dom 13 | Libreta compartida (`/c/<token>`), reacción cuando no pagan (vencer + recordatorios con tope), modo demo, candado anti-crédito, efectivo y consentimiento. Deploy a Vercel y primer cobro real de $0.01 de punta a punta. |
+| Lun 14 | Webhook apuntando a producción, probar con otro celular/banco y con QR. Grabar el video. |
+| Mar 15 | Pulir, escribir descripción e instrucciones de prueba. **Enviar antes de las 20:00** para tener margen. |
 
 ## Guion del video (3 min)
 

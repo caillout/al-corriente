@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, gateEnabled, verifySessionToken } from "@/lib/session";
 
 // Protege las páginas del negocio y sus rutas API (generar cobros, registrar CLABE).
-// Quedan públicas: /pay/* (cliente final), /api/webhooks/* (firma de Pey),
+// Quedan públicas: /pay/* y /c/* (cliente final, solo con link privado), /api/webhooks/* (firma de Pey),
 // /api/cron/* (CRON_SECRET) y /login.
 export function proxy(request: NextRequest) {
   if (!gateEnabled()) return NextResponse.next();
@@ -23,6 +23,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/webhooks|api/cron|pay|login|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt)$).*)",
+    "/((?!api/webhooks|api/cron|pay|c/|login|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt)$).*)",
   ],
 };

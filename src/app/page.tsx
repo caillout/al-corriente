@@ -29,6 +29,9 @@ async function Dashboard() {
       <section className="space-y-1">
         <p className="text-sm text-stone-500 first-letter:uppercase">{longDate(now)}</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{business.name}</h1>
+        <p className="max-w-xl pt-1 text-sm text-stone-600">
+          Tu libreta de abonos, compartida con cada cliente. Cada abono es un CoDi con rastro bancario, así que el saldo ya no se discute.
+        </p>
       </section>
 
       <section className="grid grid-cols-2 gap-3">
@@ -68,10 +71,12 @@ async function Dashboard() {
             <span className="flex size-16 items-center justify-center rounded-3xl bg-brand-50 text-3xl" aria-hidden>
               📒
             </span>
-            <h3 className="mt-4 text-lg font-semibold">Aquí va a estar tu libreta, pero ordenada</h3>
+            <h3 className="mt-4 text-lg font-semibold">Aquí va tu libreta de abonos, la misma que ve tu cliente</h3>
             <p className="mt-1 max-w-sm text-sm text-stone-500">
-              Da de alta a tu primer cliente con su plan de pagos. Abona arma el calendario y le cobra con CoDi en cada fecha.
+              Da de alta a tu primer cliente con su plan de pagos. En cada fecha le llega el cobro CoDi al celular, lo aprueba en su banco y
+              aquí se marca solo. Tu cliente tiene su propio link para ver su saldo.
             </p>
+            <p className="mt-3 max-w-sm text-xs text-stone-500">Sin intereses ni recargos. Abona no presta ni retiene dinero.</p>
             <Link href="/clientes/nuevo" className={cx(btn.primary, "mt-6")}>
               + Agregar mi primer cliente
             </Link>
@@ -103,6 +108,12 @@ async function Dashboard() {
                     {r.status === "ATRASADO" ? (
                       <span className="font-medium text-rose-700">
                         Debe {moneyShort(r.overdueCents / 100)} · {r.overdueCount} {r.overdueCount === 1 ? "abono atrasado" : "abonos atrasados"}
+                        {r.remindersSent !== null && (
+                          <span className="font-normal text-rose-600/80">
+                            {" "}
+                            · Recordatorios enviados: {r.remindersSent} de {r.maxReminders}
+                          </span>
+                        )}
                       </span>
                     ) : r.nextDue ? (
                       <>

@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Abona · Cobra tus abonos con CoDi",
+    default: "Abona · La libreta de abonos que comparten el negocio y el cliente",
     template: "%s · Abona",
   },
   description:
-    "Abona le ayuda a los negocios que venden en abonos o cobran cada mes a cobrar con CoDi, sin capturas de pantalla ni libretas.",
+    "La libreta de abonos que comparten el negocio y el cliente. Cada abono es un CoDi con rastro bancario, así que el saldo deja de discutirse. Abona no presta, no retiene dinero y no cobra intereses.",
 };
 
 export const viewport: Viewport = {

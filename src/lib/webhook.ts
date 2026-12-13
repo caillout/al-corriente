@@ -154,7 +154,7 @@ export async function processPeyEvent(eventId: string, rawPayload: unknown): Pro
 
         const inst = await tx.installment.update({
           where: { id: charge.installmentId },
-          data: { status: "PAID", paidAt },
+          data: { status: "PAID", paidAt, method: "CODI" },
           select: { id: true, planId: true },
         });
 

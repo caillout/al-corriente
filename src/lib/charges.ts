@@ -2,7 +2,7 @@
 // sendInstallmentCharge(installmentId, kind) genera un cobro CoDi real en Pey.
 import "server-only";
 import { randomInt } from "node:crypto";
-import type { Charge } from "@/generated/prisma/client";
+import type { Charge, ChargeOrigin, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { createPushCharge, createQrCharge, PeyError } from "@/lib/pey";
 
@@ -48,7 +48,9 @@ function normalizePhone(phone: string): string {
 export async function sendInstallmentCharge(
   installmentId: string,
   kind: ChargeKind,
+  opts: { origin?: ChargeOrigin } = {},
 ): Promise<Charge> {
+  const origin = opts.origin ?? "BUSINESS";
   if (kind !== "PUSH" && kind !== "QR") throw new ChargeError("Tipo de cobro inválido (PUSH o QR).");
 
   const installment = await db.installment.findUnique({
@@ -96,7 +98,7 @@ export async function sendInstallmentCharge(
   // 1) Registramos el intento antes de llamar a Pey (si el webhook llega muy
   //    rápido, ya existe el Charge con su chargeId en metadata).
   const charge = await db.charge.create({
-    data: { installmentId, kind, amount: installment.amount, numRef, status: "PENDING" },
+    data: { installmentId, kind, origin, amount: installment.amount, numRef, status: "PENDING" },
   });
   const metadata = { installmentId, chargeId: charge.id };
 
@@ -161,4 +163,35 @@ export async function sendInstallmentCharge(
     console.error("[charges] error inesperado", err);
     throw new ChargeError("No se pudo generar el cobro CoDi. Intenta de nuevo.", 500);
   }
+}
+
+/**
+ * Cobros que vencieron sin pagarse: Charge PENDING con expiresAt ya pasado -> EXPIRED,
+ * y su abono regresa a PENDING (si ya no le queda otro cobro vigente). Así el abono
+ * vuelve a verse "atrasado" y el cobro diario puede mandar el siguiente recordatorio.
+ * `scope` limita el barrido (p. ej. a un cliente o a un plan) para usarlo al cargar páginas.
+ */
+export async function expireStaleCharges(
+  scope: { customerId?: string; planId?: string } = {},
+  now: Date = new Date(),
+): Promise<{ expiredCharges: number; reopenedInstallments: number }> {
+  const instScope: Prisma.InstallmentWhereInput = {};
+  if (scope.planId) instScope.planId = scope.planId;
+  if (scope.customerId) instScope.plan = { customerId: scope.customerId };
+
+  const expired = await db.charge.updateMany({
+    where: { status: "PENDING", expiresAt: { lt: now }, installment: instScope },
+    data: { status: "EXPIRED" },
+  });
+
+  const reopened = await db.installment.updateMany({
+    where: {
+      ...instScope,
+      status: "SENT",
+      charges: { none: { status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] } },
+    },
+    data: { status: "PENDING" },
+  });
+
+  return { expiredCharges: expired.count, reopenedInstallments: reopened.count };
 }

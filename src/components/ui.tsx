@@ -180,3 +180,18 @@ export function PeyFooter() {
     </p>
   );
 }
+
+export const NO_CREDIT_LINE = "Sin intereses ni recargos. Abona no presta ni retiene dinero.";
+
+/** Candado anti-crédito visible: lo mostramos en el alta, en el cliente y en "Mi cuenta". */
+export function NoCreditNote({ className = "" }: { className?: string }) {
+  return (
+    <p className={cx("flex items-start gap-2 text-sm text-stone-600", className)}>
+      <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 text-brand-600" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3Z" />
+        <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>{NO_CREDIT_LINE}</span>
+    </p>
+  );
+}

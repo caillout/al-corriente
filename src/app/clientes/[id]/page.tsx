@@ -5,14 +5,17 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/app-shell";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
+import { CashPaymentButton } from "@/components/cash-payment-button";
 import { ChargeActions } from "@/components/charge-actions";
 import { CopyButton } from "@/components/copy-button";
+import { DemoAdvance } from "@/components/demo-advance";
 import { QrImage } from "@/components/qr-image";
 import {
   Avatar,
   Card,
   Chip,
   CustomerStatusChip,
+  NoCreditNote,
   ProgressBar,
   Skeleton,
   WhatsAppIcon,
@@ -33,6 +36,9 @@ import {
   time,
 } from "@/lib/format";
 import { getBaseUrl } from "@/lib/url";
+import { expireStaleCharges } from "@/lib/charges";
+import { MAX_REMINDERS } from "@/lib/cobros";
+import { demoModeEnabled } from "@/lib/demo";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -88,6 +94,8 @@ async function CustomerDetail({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   await connection();
   const business = await getBusiness();
+  // Si algún cobro venció sin pagarse, el abono regresa a "atrasado" antes de pintar.
+  await expireStaleCharges({ customerId: id });
   const customer = await getCustomerDetail(id, business.id);
   if (!customer) {
     return (
@@ -105,6 +113,9 @@ async function CustomerDetail({
   const allItems = customer.plans.flatMap((p) => p.items);
   const summary = summarizeItems(allItems, now);
   const waiting = allItems.some((it) => it.status !== "PAID" && isLive(it.charges[0], now));
+  const accountUrl = `${baseUrl}/c/${customer.accessToken}`;
+  const accountText = `Hola ${firstName(customer.name)}, te comparto tu cuenta con ${customer.business.name}. Ahí ves cuánto llevas pagado, tus abonos con su folio CoDi y puedes pagar el siguiente: ${accountUrl}`;
+  const showDemo = demoModeEnabled();
 
   // "¡Pagado!" si algún abono entró en los últimos 10 minutos.
   const recent = allItems
@@ -149,6 +160,27 @@ async function CustomerDetail({
           </div>
         </dl>
         {customer.notes && <p className="mt-4 rounded-2xl bg-stone-50 px-3 py-2 text-sm text-stone-600">{customer.notes}</p>}
+        <div className="mt-4 space-y-2 border-t border-stone-100 pt-4">
+          <p className="text-sm font-medium text-stone-700">Su cuenta, compartida</p>
+          <p className="text-sm text-stone-500">
+            {firstName(customer.name)} ve lo mismo que tú: saldo, abonos pagados con su folio CoDi y el botón para pagar el siguiente.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <CopyButton text={accountUrl} label="Copiar link de su cuenta" className="px-2.5" />
+            <a href={waLink(customer.phone, accountText)} target="_blank" rel="noopener noreferrer" className={cx(btn.whatsapp, "px-2.5")}>
+              <WhatsAppIcon /> Mandar por WhatsApp
+            </a>
+          </div>
+          <a href={accountUrl} target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-stone-500 underline-offset-2 hover:underline">
+            Ver su cuenta como la ve {firstName(customer.name)} ↗
+          </a>
+        </div>
+        <div className="mt-4 space-y-1 border-t border-stone-100 pt-4">
+          <NoCreditNote />
+          {customer.consentAt && (
+            <p className="pl-6 text-xs text-stone-500">Aceptó recibir sus cobros por CoDi en este celular ({shortDate(customer.consentAt, now)}).</p>
+          )}
+        </div>
       </Card>
 
       {recent && recentPlan && (
@@ -170,7 +202,15 @@ async function CustomerDetail({
       )}
 
       {customer.plans.map((plan) => (
-        <PlanSection key={plan.id} plan={plan} customer={customer} businessName={customer.business.name} baseUrl={baseUrl} now={now} />
+        <PlanSection
+          key={plan.id}
+          plan={plan}
+          customer={customer}
+          businessName={customer.business.name}
+          baseUrl={baseUrl}
+          now={now}
+          showDemo={showDemo}
+        />
       ))}
     </div>
   );
@@ -182,12 +222,14 @@ function PlanSection({
   businessName,
   baseUrl,
   now,
+  showDemo,
 }: {
   plan: Plan;
   customer: Detail;
   businessName: string;
   baseUrl: string;
   now: Date;
+  showDemo: boolean;
 }) {
   const s = summarizeItems(plan.items, now);
   const nextUnpaid = plan.items.find((it) => it.status !== "PAID");
@@ -200,6 +242,7 @@ function PlanSection({
             {moneyShort(plan.totalAmount.toString())} en {plan.installments} {plan.installments === 1 ? "pago" : "pagos"}{" "}
             {FREQUENCY_LABEL[plan.frequency]}
             {plan.installments === 1 ? "" : "es"}
+            {" · "}contado {moneyShort(plan.cashPrice.toString())}, sin intereses
           </p>
         </div>
         <p className="shrink-0 text-sm text-stone-500 tabular">
@@ -224,6 +267,8 @@ function PlanSection({
           />
         ))}
       </Card>
+
+      {showDemo && plan.status === "ACTIVE" && <DemoAdvance planId={plan.id} />}
     </section>
   );
 }
@@ -251,9 +296,13 @@ function InstallmentRow({
   const overdue = !paid && item.dueDate < startOfTodayMX(now);
   const dueToday = !paid && daysFromToday(item.dueDate, now) === 0;
   const lastFailed = !paid && !live && charge && charge.status !== "PAID";
+  const reminders = item._count.charges;
+  const paidCharge = item.charges.find((c) => c.status === "PAID");
+  const folio = paidCharge ? (paidCharge.peyCodiId ?? paidCharge.numRef) : null;
 
   let chip;
   if (paid) chip = <Chip tone="green">Pagado</Chip>;
+  else if (live && overdue) chip = <Chip tone="red" dot>Atrasado · esperando pago</Chip>;
   else if (live) chip = <Chip tone="amber" dot>Esperando pago</Chip>;
   else if (overdue) chip = <Chip tone="red">Atrasado</Chip>;
   else if (dueToday) chip = <Chip tone="amber">Vence hoy</Chip>;
@@ -292,7 +341,13 @@ function InstallmentRow({
         <p className={cx("font-medium", paid && "text-stone-500")}>Abono {item.number}</p>
         <p className="text-sm text-stone-500">
           {paid && item.paidAt ? (
-            <>Pagado el {shortDate(item.paidAt, now)}</>
+            <>
+              Pagado el {shortDate(item.paidAt, now)}
+              <span className="text-stone-400">
+                {" · "}
+                {item.method === "CASH" ? "en efectivo" : folio ? `CoDi, folio ${folio}` : "CoDi"}
+              </span>
+            </>
           ) : (
             <>
               {shortDate(item.dueDate, now)} <span className="text-stone-400">· {relativeDay(item.dueDate, now)}</span>
@@ -328,7 +383,11 @@ function InstallmentRow({
               solo.
             </p>
           )}
-          {charge.expiresAt && <p className="text-xs text-stone-500">Vence a las {time(charge.expiresAt)}.</p>}
+          {charge.expiresAt && (
+            <p className="text-xs text-stone-500">
+              Vence {daysFromToday(charge.expiresAt, now) === 0 ? "hoy" : `el ${shortDate(charge.expiresAt, now)}`} a las {time(charge.expiresAt)}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <a href={waLink(customer.phone, text)} target="_blank" rel="noopener noreferrer" className={btn.whatsapp}>
               <WhatsAppIcon /> Mandar link
@@ -342,6 +401,12 @@ function InstallmentRow({
           )}
         </div>
       )}
+      {(reminders > 0 || overdue) && (
+        <p className={cx("text-xs", reminders >= MAX_REMINDERS ? "font-medium text-rose-700" : "text-stone-500")}>
+          Recordatorios enviados: {reminders} de {MAX_REMINDERS}
+          {reminders >= MAX_REMINDERS ? " · ya no se manda otro solo, cóbrale a mano o en efectivo" : ""}
+        </p>
+      )}
       {lastFailed && (
         <p className="text-sm text-stone-500">
           {charge.status === "FAILED" ? "El último cobro no se pudo completar." : "El último cobro venció sin pagarse."} Puedes mandar otro.
@@ -353,6 +418,7 @@ function InstallmentRow({
           <WhatsAppIcon /> Mandar recordatorio por WhatsApp
         </a>
       )}
+      <CashPaymentButton installmentId={item.id} amountLabel={money(item.amount.toString())} />
     </div>
   );
 

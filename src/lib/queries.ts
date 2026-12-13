@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { startOfMonthMX, startOfTodayMX, toCents } from "@/lib/format";
+import { firstName, startOfMonthMX, startOfTodayMX, toCents } from "@/lib/format";
+import { MAX_REMINDERS, reminderChargeWhere } from "@/lib/cobros";
+import { looksLikeAccessToken } from "@/lib/token";
 
 export const DEMO_BUSINESS_EMAIL = "demo@abona.mx";
 
@@ -68,11 +70,17 @@ export async function getDashboard(businessId: string, now = new Date()) {
       plans: {
         where: { status: { not: "CANCELLED" } },
         orderBy: { createdAt: "asc" },
-        include: { items: { orderBy: { number: "asc" } } },
+        include: {
+          items: {
+            orderBy: { number: "asc" },
+            include: { _count: { select: { charges: { where: reminderChargeWhere } } } },
+          },
+        },
       },
     },
   });
 
+  const today = startOfTodayMX(now);
   const monthStart = startOfMonthMX(now);
   let porCobrar = 0;
   let atrasado = 0;
@@ -90,11 +98,17 @@ export async function getDashboard(businessId: string, now = new Date()) {
         pagosMes++;
       }
     }
+    // Recordatorios del abono atrasado más viejo (el que importa para cobrar).
+    const oldestOverdue = items
+      .filter((it) => it.status !== "PAID" && it.dueDate < today)
+      .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
     return {
       id: c.id,
       name: c.name,
       phone: c.phone,
       concepts: c.plans.map((p) => p.concept),
+      remindersSent: oldestOverdue ? oldestOverdue._count.charges : null,
+      maxReminders: MAX_REMINDERS,
       ...s,
       nextDue: s.next ? { dueDate: s.next.dueDate, cents: toCents(s.next.amount) } : null,
     };
@@ -128,7 +142,10 @@ export async function getCustomerDetail(customerId: string, businessId: string) 
         include: {
           items: {
             orderBy: { number: "asc" },
-            include: { charges: { orderBy: { createdAt: "desc" }, take: 1 } },
+            include: {
+              charges: { orderBy: { createdAt: "desc" }, take: 10 },
+              _count: { select: { charges: { where: reminderChargeWhere } } },
+            },
           },
         },
       },
@@ -178,5 +195,68 @@ export async function getPublicCharge(chargeId: string) {
     concept: plan.concept,
     customerFirstName: plan.customer.name.trim().split(/\s+/)[0],
     businessName: plan.customer.business.name,
+  };
+}
+
+/**
+ * "Mi cuenta": la libreta que ve el cliente con su link privado (/c/<token>).
+ * Solo lo necesario: primer nombre, negocio, planes, abonos y folios. Nada de teléfono ni CLABE.
+ */
+export async function getCustomerAccount(token: string) {
+  if (!looksLikeAccessToken(token)) return null;
+  const customer = await db.customer.findUnique({
+    where: { accessToken: token },
+    select: {
+      id: true,
+      name: true,
+      business: { select: { name: true } },
+      plans: {
+        where: { status: { not: "CANCELLED" } },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          concept: true,
+          totalAmount: true,
+          cashPrice: true,
+          installments: true,
+          frequency: true,
+          status: true,
+          items: {
+            orderBy: { number: "asc" },
+            select: {
+              id: true,
+              number: true,
+              amount: true,
+              dueDate: true,
+              status: true,
+              paidAt: true,
+              method: true,
+              charges: {
+                orderBy: { createdAt: "desc" },
+                take: 10,
+                select: {
+                  id: true,
+                  kind: true,
+                  status: true,
+                  numRef: true,
+                  peyCodiId: true,
+                  qrString: true,
+                  expiresAt: true,
+                  paidAt: true,
+                  createdAt: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!customer) return null;
+  return {
+    customerId: customer.id,
+    firstName: firstName(customer.name),
+    businessName: customer.business.name,
+    plans: customer.plans,
   };
 }

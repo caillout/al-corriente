@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { createCustomerWithPlan, type FormState } from "@/lib/actions";
 import { dueDates, splitCents, type Frequency } from "@/lib/schedule";
 import { FREQUENCY_LABEL, money, shortDate } from "@/lib/format";
-import { Card, Field, Spinner, btn, cx, inputClass } from "@/components/ui";
+import { Card, Field, NoCreditNote, Spinner, btn, cx, inputClass } from "@/components/ui";
 
 const FREQS: { value: Frequency; label: string; hint: string }[] = [
   { value: "WEEKLY", label: "Semanal", hint: "cada 7 días" },
@@ -24,12 +24,22 @@ export function NewCustomerForm({ today }: { today: string }) {
   const v = state.values ?? {};
   const fe = state.fieldErrors ?? {};
 
+  const [cashPrice, setCashPrice] = useState(v.cashPrice ?? "");
   const [total, setTotal] = useState(v.total ?? "");
   const [count, setCount] = useState(v.count ?? "");
   const [frequency, setFrequency] = useState<Frequency>((v.frequency as Frequency) ?? "WEEKLY");
   const [startDate, setStartDate] = useState(v.startDate ?? today);
 
   const totalNum = parseMoney(total);
+  const cashNum = parseMoney(cashPrice);
+  const totalCents = totalNum !== null ? Math.round(totalNum * 100) : null;
+  const cashCents = cashNum !== null ? Math.round(cashNum * 100) : null;
+  const mismatch =
+    totalCents !== null && cashCents !== null && totalCents !== cashCents
+      ? totalCents > cashCents
+        ? "Abona no permite intereses ni recargos: el total debe ser igual al precio de contado"
+        : "El total debe ser igual al precio de contado"
+      : undefined;
   const countNum = /^\d+$/.test(count) ? Number(count) : null;
   const canPreview =
     totalNum !== null && countNum !== null && countNum >= 1 && countNum <= 120 && Math.round(totalNum * 100) >= countNum && /^\d{4}-\d{2}-\d{2}$/.test(startDate);
@@ -63,6 +73,20 @@ export function NewCustomerForm({ today }: { today: string }) {
             aria-invalid={!!fe.phone}
           />
         </Field>
+        <div className="space-y-1.5">
+          <label htmlFor="consent" className="flex cursor-pointer items-start gap-3 rounded-2xl bg-stone-50 px-3 py-3 ring-1 ring-inset ring-stone-200">
+            <input
+              id="consent"
+              name="consent"
+              type="checkbox"
+              defaultChecked={v.consent === "on"}
+              className="mt-0.5 size-5 shrink-0 accent-brand-700"
+              aria-invalid={!!fe.consent}
+            />
+            <span className="text-sm text-stone-700">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
+          </label>
+          {fe.consent && <p className="text-sm text-rose-600">{fe.consent}</p>}
+        </div>
       </Card>
 
       <Card className="space-y-5 p-5 sm:p-6">
@@ -73,8 +97,33 @@ export function NewCustomerForm({ today }: { today: string }) {
         <Field label="Concepto" htmlFor="concept" error={fe.concept} hint="Así lo va a ver tu cliente en su banco">
           <input id="concept" name="concept" defaultValue={v.concept} placeholder="Ej. Sala 3 piezas, Renta depto 2, Colegiatura" className={inputClass} aria-invalid={!!fe.concept} />
         </Field>
+        <Field
+          label="Precio de contado"
+          htmlFor="cashPrice"
+          error={fe.cashPrice}
+          hint="Lo que cuesta si lo pagara hoy en una sola exhibición"
+        >
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-stone-400">$</span>
+            <input
+              id="cashPrice"
+              name="cashPrice"
+              inputMode="decimal"
+              value={cashPrice}
+              onChange={(e) => {
+                const next = e.target.value;
+                // Si el total iba igual al contado (o vacío), lo seguimos llenando solo.
+                if (total === "" || total === cashPrice) setTotal(next);
+                setCashPrice(next);
+              }}
+              placeholder="12,500"
+              className={cx(inputClass, "pl-8 tabular")}
+              aria-invalid={!!fe.cashPrice}
+            />
+          </div>
+        </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Monto total" htmlFor="total" error={fe.total}>
+          <Field label="Total en abonos" htmlFor="total" error={fe.total ?? mismatch}>
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-stone-400">$</span>
               <input
@@ -85,7 +134,7 @@ export function NewCustomerForm({ today }: { today: string }) {
                 onChange={(e) => setTotal(e.target.value)}
                 placeholder="12,500"
                 className={cx(inputClass, "pl-8 tabular")}
-                aria-invalid={!!fe.total}
+                aria-invalid={!!(fe.total ?? mismatch)}
               />
             </div>
           </Field>
@@ -129,6 +178,8 @@ export function NewCustomerForm({ today }: { today: string }) {
           </div>
           {fe.frequency && <p className="text-sm text-rose-600">{fe.frequency}</p>}
         </fieldset>
+
+        <NoCreditNote className="rounded-2xl bg-brand-50/70 px-3 py-2.5 text-brand-900 ring-1 ring-inset ring-brand-200" />
 
         <Field label="Primer pago" htmlFor="startDate" error={fe.startDate}>
           <input
