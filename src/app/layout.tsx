@@ -13,6 +13,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_URL ?? "https://abona-theta.vercel.app"),
+  applicationName: "Abona",
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    siteName: "Abona",
+    title: "Abona · Tus abonos llegan solos por CoDi",
+    description: "El negocio y su cliente ven la misma cuenta. Cada abono es un CoDi con folio bancario. Sin intereses.",
+  },
   title: {
     default: "Abona · La libreta de abonos que comparten el negocio y el cliente",
     template: "%s · Abona",
