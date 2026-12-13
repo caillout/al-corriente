@@ -1,0 +1,380 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { AppShell } from "@/components/app-shell";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { PaidCelebration } from "@/components/celebration";
+import { ChargeActions } from "@/components/charge-actions";
+import { CopyButton } from "@/components/copy-button";
+import { QrImage } from "@/components/qr-image";
+import {
+  Avatar,
+  Card,
+  Chip,
+  CustomerStatusChip,
+  ProgressBar,
+  Skeleton,
+  WhatsAppIcon,
+  btn,
+  cx,
+} from "@/components/ui";
+import { getBusiness, getCustomerDetail, summarizeItems } from "@/lib/queries";
+import {
+  FREQUENCY_LABEL,
+  daysFromToday,
+  firstName,
+  money,
+  moneyShort,
+  prettyPhone,
+  relativeDay,
+  shortDate,
+  startOfTodayMX,
+  time,
+} from "@/lib/format";
+import { getBaseUrl } from "@/lib/url";
+
+export const metadata: Metadata = { title: "Cliente" };
+
+export default function CustomerPage({ params, searchParams }: PageProps<"/clientes/[id]">) {
+  return (
+    <AppShell>
+      <Suspense fallback={<DetailSkeleton />}>
+        <CustomerDetail params={params} searchParams={searchParams} />
+      </Suspense>
+    </AppShell>
+  );
+}
+
+type Detail = NonNullable<Awaited<ReturnType<typeof getCustomerDetail>>>;
+type Plan = Detail["plans"][number];
+type Item = Plan["items"][number];
+
+function isLive(charge: Item["charges"][number] | undefined, now: Date) {
+  return !!charge && charge.status === "PENDING" && (!charge.expiresAt || charge.expiresAt > now);
+}
+
+function waLink(phone: string, text: string) {
+  return `https://wa.me/52${phone}?text=${encodeURIComponent(text)}`;
+}
+
+function reminderText(opts: {
+  customer: string;
+  business: string;
+  concept: string;
+  number: number;
+  of: number;
+  amount: string;
+  dueDate: Date;
+  now: Date;
+  payUrl?: string;
+}) {
+  const d = daysFromToday(opts.dueDate, opts.now);
+  const cuando =
+    d === 0 ? "vence hoy" : d < 0 ? `venció el ${shortDate(opts.dueDate, opts.now)}` : `vence el ${shortDate(opts.dueDate, opts.now)}`;
+  const base = `Hola ${firstName(opts.customer)}, ¿cómo estás? Te escribo de ${opts.business}. Tu abono ${opts.number} de ${opts.of} de "${opts.concept}" por ${money(opts.amount)} ${cuando}.`;
+  return opts.payUrl
+    ? `${base} Puedes pagarlo con CoDi desde la app de tu banco aquí: ${opts.payUrl}\n¡Muchas gracias!`
+    : `${base} Te voy a mandar el cobro CoDi a tu celular para que lo aceptes desde la app de tu banco, sin transferencias ni capturas. ¡Muchas gracias!`;
+}
+
+async function CustomerDetail({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/clientes/[id]">["params"];
+  searchParams: PageProps<"/clientes/[id]">["searchParams"];
+}) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  await connection();
+  const business = await getBusiness();
+  const customer = await getCustomerDetail(id, business.id);
+  if (!customer) {
+    return (
+      <Card className="px-6 py-10 text-center">
+        <p className="text-lg font-semibold">No encontramos a este cliente</p>
+        <Link href="/" className={cx(btn.secondary, "mt-4")}>
+          Volver a clientes
+        </Link>
+      </Card>
+    );
+  }
+
+  const now = new Date();
+  const baseUrl = await getBaseUrl();
+  const allItems = customer.plans.flatMap((p) => p.items);
+  const summary = summarizeItems(allItems, now);
+  const waiting = allItems.some((it) => it.status !== "PAID" && isLive(it.charges[0], now));
+
+  // "¡Pagado!" si algún abono entró en los últimos 10 minutos.
+  const recent = allItems
+    .filter((it) => it.status === "PAID" && it.paidAt && now.getTime() - it.paidAt.getTime() < 10 * 60_000)
+    .sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime())[0];
+  const recentPlan = recent ? customer.plans.find((p) => p.id === recent.planId) : undefined;
+
+  return (
+    <div className="space-y-6">
+      <AutoRefresh active={waiting} />
+      <Link href="/" className="text-sm text-stone-500 hover:text-stone-800">
+        ← Clientes
+      </Link>
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-start gap-4">
+          <Avatar name={customer.name} className="size-14 text-base" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-2xl font-bold tracking-tight">{customer.name}</h1>
+              <CustomerStatusChip status={summary.status} />
+            </div>
+            <a href={`tel:+52${customer.phone}`} className="text-sm text-stone-500 hover:text-stone-800">
+              {prettyPhone(customer.phone)}
+            </a>
+          </div>
+        </div>
+        <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-stone-100 pt-4 text-center">
+          <div>
+            <dt className="text-xs text-stone-500">Pagado</dt>
+            <dd className="font-semibold tabular text-brand-700">{moneyShort(summary.paidCents / 100)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-stone-500">Le falta</dt>
+            <dd className="font-semibold tabular">{moneyShort(summary.pendingCents / 100)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-stone-500">Atrasado</dt>
+            <dd className={cx("font-semibold tabular", summary.overdueCents > 0 ? "text-rose-600" : "text-stone-400")}>
+              {moneyShort(summary.overdueCents / 100)}
+            </dd>
+          </div>
+        </dl>
+        {customer.notes && <p className="mt-4 rounded-2xl bg-stone-50 px-3 py-2 text-sm text-stone-600">{customer.notes}</p>}
+      </Card>
+
+      {recent && recentPlan && (
+        <PaidCelebration key={recent.id + recent.paidAt!.toISOString()} title="¡Pagado!">
+          {firstName(customer.name)} pagó su abono {recent.number} de {recentPlan.installments} ({recentPlan.concept}) por{" "}
+          <strong className="tabular text-white">{money(recent.amount.toString())}</strong> ({time(recent.paidAt!)}). Ya está en tu cuenta.
+        </PaidCelebration>
+      )}
+
+      {sp.nuevo === "1" && !recent && (
+        <div className="animate-rise rounded-3xl bg-brand-50 px-5 py-4 text-brand-900 ring-1 ring-inset ring-brand-200">
+          <p className="font-semibold">¡Listo! El plan de {firstName(customer.name)} ya está armado.</p>
+          <p className="text-sm text-brand-800/80">Cuando quieras, cóbrale el primer abono con un botón.</p>
+        </div>
+      )}
+
+      {customer.plans.length === 0 && (
+        <Card className="p-6 text-center text-stone-500">Este cliente todavía no tiene planes de pago.</Card>
+      )}
+
+      {customer.plans.map((plan) => (
+        <PlanSection key={plan.id} plan={plan} customer={customer} businessName={customer.business.name} baseUrl={baseUrl} now={now} />
+      ))}
+    </div>
+  );
+}
+
+function PlanSection({
+  plan,
+  customer,
+  businessName,
+  baseUrl,
+  now,
+}: {
+  plan: Plan;
+  customer: Detail;
+  businessName: string;
+  baseUrl: string;
+  now: Date;
+}) {
+  const s = summarizeItems(plan.items, now);
+  const nextUnpaid = plan.items.find((it) => it.status !== "PAID");
+  return (
+    <section className="space-y-3">
+      <div className="flex items-end justify-between gap-3 px-1">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-semibold">{plan.concept}</h2>
+          <p className="text-sm text-stone-500">
+            {moneyShort(plan.totalAmount.toString())} en {plan.installments} {plan.installments === 1 ? "pago" : "pagos"}{" "}
+            {FREQUENCY_LABEL[plan.frequency]}
+            {plan.installments === 1 ? "" : "es"}
+          </p>
+        </div>
+        <p className="shrink-0 text-sm text-stone-500 tabular">
+          {s.paidCount} de {s.count}
+        </p>
+      </div>
+      <div className="px-1">
+        <ProgressBar value={s.paidCents} max={s.totalCents} tone={s.status === "ATRASADO" ? "red" : "green"} />
+      </div>
+
+      <Card className="divide-y divide-stone-100 overflow-hidden">
+        {plan.items.map((it) => (
+          <InstallmentRow
+            key={it.id}
+            item={it}
+            plan={plan}
+            customer={customer}
+            businessName={businessName}
+            baseUrl={baseUrl}
+            now={now}
+            featured={it.id === nextUnpaid?.id}
+          />
+        ))}
+      </Card>
+    </section>
+  );
+}
+
+function InstallmentRow({
+  item,
+  plan,
+  customer,
+  businessName,
+  baseUrl,
+  now,
+  featured,
+}: {
+  item: Item;
+  plan: Plan;
+  customer: Detail;
+  businessName: string;
+  baseUrl: string;
+  now: Date;
+  featured: boolean;
+}) {
+  const paid = item.status === "PAID";
+  const charge = item.charges[0];
+  const live = !paid && isLive(charge, now);
+  const overdue = !paid && item.dueDate < startOfTodayMX(now);
+  const dueToday = !paid && daysFromToday(item.dueDate, now) === 0;
+  const lastFailed = !paid && !live && charge && charge.status !== "PAID";
+
+  let chip;
+  if (paid) chip = <Chip tone="green">Pagado</Chip>;
+  else if (live) chip = <Chip tone="amber" dot>Esperando pago</Chip>;
+  else if (overdue) chip = <Chip tone="red">Atrasado</Chip>;
+  else if (dueToday) chip = <Chip tone="amber">Vence hoy</Chip>;
+  else chip = <Chip tone="neutral">Pendiente</Chip>;
+
+  const payUrl = charge ? `${baseUrl}/pay/${charge.id}` : undefined;
+  const text = reminderText({
+    customer: customer.name,
+    business: businessName,
+    concept: plan.concept,
+    number: item.number,
+    of: plan.installments,
+    amount: item.amount.toString(),
+    dueDate: item.dueDate,
+    now,
+    payUrl: live ? payUrl : undefined,
+  });
+
+  const header = (
+    <div className="flex items-center gap-3">
+      <span
+        className={cx(
+          "flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular",
+          paid ? "bg-brand-600 text-white" : overdue ? "bg-rose-100 text-rose-700" : "bg-stone-100 text-stone-600",
+        )}
+      >
+        {paid ? (
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label="Pagado">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        ) : (
+          item.number
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cx("font-medium", paid && "text-stone-500")}>Abono {item.number}</p>
+        <p className="text-sm text-stone-500">
+          {paid && item.paidAt ? (
+            <>Pagado el {shortDate(item.paidAt, now)}</>
+          ) : (
+            <>
+              {shortDate(item.dueDate, now)} <span className="text-stone-400">· {relativeDay(item.dueDate, now)}</span>
+            </>
+          )}
+        </p>
+      </div>
+      <div className="flex flex-col items-end gap-1">
+        <span className={cx("font-semibold tabular", paid && "text-stone-500")}>{money(item.amount.toString())}</span>
+        {chip}
+      </div>
+    </div>
+  );
+
+  if (paid) {
+    return <div className={cx("px-4 py-3 sm:px-5", item.paidAt && now.getTime() - item.paidAt.getTime() < 10 * 60_000 && "bg-brand-50 animate-rise")}>{header}</div>;
+  }
+
+  const panel = (
+    <div className="mt-4 space-y-3">
+      {live && charge && (
+        <div className="space-y-3 rounded-2xl bg-amber-50/70 p-4 ring-1 ring-inset ring-amber-200">
+          {charge.kind === "QR" && charge.qrString ? (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
+                <QrImage value={charge.qrString} size={200} />
+              </div>
+              <p className="text-sm text-stone-700">Que lo escanee desde la app de su banco (CoDi). En cuanto pague, aquí se marca solo.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-stone-700">
+              📲 Le llegó el cobro CoDi a su celular a las {time(charge.createdAt)}. En cuanto lo acepte en la app de su banco, aquí se marca
+              solo.
+            </p>
+          )}
+          {charge.expiresAt && <p className="text-xs text-stone-500">Vence a las {time(charge.expiresAt)}.</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <a href={waLink(customer.phone, text)} target="_blank" rel="noopener noreferrer" className={btn.whatsapp}>
+              <WhatsAppIcon /> Mandar link
+            </a>
+            {payUrl && <CopyButton text={payUrl} />}
+          </div>
+          {payUrl && (
+            <a href={payUrl} target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-stone-500 underline-offset-2 hover:underline">
+              Ver la página de pago del cliente ↗
+            </a>
+          )}
+        </div>
+      )}
+      {lastFailed && (
+        <p className="text-sm text-stone-500">
+          {charge.status === "FAILED" ? "El último cobro no se pudo completar." : "El último cobro venció sin pagarse."} Puedes mandar otro.
+        </p>
+      )}
+      <ChargeActions installmentId={item.id} again={live} />
+      {!live && (
+        <a href={waLink(customer.phone, text)} target="_blank" rel="noopener noreferrer" className={cx(btn.ghost, "w-full text-[#128C4B]")}>
+          <WhatsAppIcon /> Mandar recordatorio por WhatsApp
+        </a>
+      )}
+    </div>
+  );
+
+  if (featured || live) {
+    return <div className={cx("px-4 py-4 sm:px-5", featured && "bg-stone-50/60")}>{header}{panel}</div>;
+  }
+
+  return (
+    <details className="group px-4 py-3.5 sm:px-5">
+      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">{header}</summary>
+      {panel}
+    </details>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy>
+      <Skeleton className="h-4 w-20" />
+      <Skeleton className="h-44 rounded-3xl" />
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-96 rounded-3xl" />
+    </div>
+  );
+}
