@@ -7,6 +7,7 @@ import { Webhook, WebhookVerificationError } from "standardwebhooks";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { settleInstallment } from "@/lib/settle";
 
 export type VerifyResult =
   | { ok: true; payload: unknown; verified: boolean }
@@ -95,6 +96,7 @@ export type ProcessResult =
   | { status: "unknown_charge"; type: string }
   | { status: "paid"; chargeId: string; installmentId: string; planCompleted: boolean }
   | { status: "already_paid"; chargeId: string }
+  | { status: "duplicate_payment"; chargeId: string; installmentId: string }
   | { status: "bank_account_updated"; updated: number };
 
 function isUniqueViolation(err: unknown): boolean {
@@ -126,48 +128,74 @@ export async function processPeyEvent(eventId: string, rawPayload: unknown): Pro
       return await db.$transaction(async (tx) => {
         await tx.webhookEvent.create({ data: { peyEventId: eventId, type, payload: payloadJson } });
 
-        const charge = await tx.charge.findFirst({ where: { OR: or } });
-        if (!charge) {
+        // 1) Idempotencia por transactionId: el mismo pago puede llegar por webhook y por
+        //    reconciliación (eventIds distintos). Si ya hay un Charge PAID con ese transactionId, ya se aplicó.
+        const locate = async () => {
+          const byTx = await tx.charge.findUnique({ where: { peyTransactionId: e.transactionId } });
+          const charge = byTx ?? (await tx.charge.findFirst({ where: { OR: or }, orderBy: { createdAt: "asc" } }));
+          return { byTx, charge };
+        };
+        const first = await locate();
+        if (!first.charge) {
           console.warn(`[webhook] ${type}: no hay Charge para transactionId=${e.transactionId}`);
           return { status: "unknown_charge", type } as const;
         }
-        if (charge.status === "PAID") {
-          // p. ej. un QR pagado dos veces: queda registrado en WebhookEvent.
-          console.warn(`[webhook] Charge ${charge.id} ya estaba PAID (transactionId=${e.transactionId})`);
+        // Candado de la fila del abono: el webhook y la reconciliación pueden traer el mismo pago (o dos
+        // pagos del mismo QR) al mismo tiempo. Serializados, el segundo ve lo que escribió el primero y
+        // no confunde "el mismo pago otra vez" con un pago doble. Releemos después del candado.
+        await tx.$queryRaw`SELECT id FROM "Installment" WHERE id = ${first.charge.installmentId} FOR UPDATE`;
+        const { byTx, charge } = await locate();
+        if (!charge) return { status: "unknown_charge", type } as const;
+        if (charge.status === "PAID" && (byTx || !charge.peyTransactionId)) {
           return { status: "already_paid", chargeId: charge.id } as const;
         }
 
         if (e.amount != null && Math.abs(e.amount - Number(charge.amount)) > 0.005) {
           console.warn(`[webhook] monto distinto en Charge ${charge.id}: esperado ${charge.amount}, recibido ${e.amount}`);
         }
-
         const paidAt = e.datePaid ? new Date(e.datePaid * 1000) : new Date();
+        const amount = e.amount != null && e.amount > 0 ? e.amount.toFixed(2) : charge.amount;
+
+        // 2) El mismo cobro ya estaba pagado con OTRO transactionId (p. ej. un QR pagado dos veces):
+        //    cada pago real es una fila, así que registramos uno nuevo marcado como pago doble.
+        if (charge.status === "PAID") {
+          const dup = await tx.charge.create({
+            data: {
+              installmentId: charge.installmentId,
+              kind: charge.kind,
+              origin: charge.origin,
+              amount,
+              numRef: e.numRef || charge.numRef,
+              peyTransactionId: e.transactionId,
+              status: "PAID",
+              paidAt,
+              duplicate: true,
+              rawWebhook: payloadJson,
+            },
+          });
+          console.warn(`[webhook] pago doble: Charge ${charge.id} ya estaba pagado; nuevo Charge ${dup.id} (transactionId=${e.transactionId})`);
+          return { status: "duplicate_payment", chargeId: dup.id, installmentId: charge.installmentId } as const;
+        }
+
+        // 3) Pago normal (aunque el cobro estuviera EXPIRED/CANCELLED: si el abono no estaba pagado, cuenta).
+        const settled = await settleInstallment(tx, charge.installmentId, paidAt, "CODI", charge.id);
         await tx.charge.update({
           where: { id: charge.id },
           data: {
             status: "PAID",
             paidAt,
             rawWebhook: payloadJson,
-            // En QR guardamos el transactionId del pago (si no choca con otro).
+            duplicate: !settled.settled,
+            // En QR guardamos el transactionId del pago.
             ...(charge.peyTransactionId ? {} : { peyTransactionId: e.transactionId }),
           },
         });
-
-        const inst = await tx.installment.update({
-          where: { id: charge.installmentId },
-          data: { status: "PAID", paidAt, method: "CODI" },
-          select: { id: true, planId: true },
-        });
-
-        const remaining = await tx.installment.count({
-          where: { planId: inst.planId, status: { not: "PAID" } },
-        });
-        let planCompleted = false;
-        if (remaining === 0) {
-          await tx.paymentPlan.update({ where: { id: inst.planId }, data: { status: "COMPLETED" } });
-          planCompleted = true;
+        if (!settled.settled) {
+          // 4) El abono ya estaba pagado (otro cobro, efectivo, o cobro cancelado/vencido): pago de más.
+          console.warn(`[webhook] pago doble: el abono ${charge.installmentId} ya estaba pagado (Charge ${charge.id})`);
+          return { status: "duplicate_payment", chargeId: charge.id, installmentId: charge.installmentId } as const;
         }
-        return { status: "paid", chargeId: charge.id, installmentId: inst.id, planCompleted } as const;
+        return { status: "paid", chargeId: charge.id, installmentId: charge.installmentId, planCompleted: settled.planCompleted } as const;
       });
     }
 

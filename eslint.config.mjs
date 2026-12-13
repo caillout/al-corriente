@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Scripts sueltos de documentación (p. ej. docs/brand/generar-logo.js): no son parte de la app.
+    "docs/**",
   ]),
 ]);
 

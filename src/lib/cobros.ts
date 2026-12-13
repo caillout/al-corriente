@@ -13,8 +13,8 @@ export const MAX_REMINDERS = 3;
 const BATCH_SIZE = 25; // cobros nuevos por corrida
 const SCAN_LIMIT = 500; // abonos revisados por corrida (los que ya llegaron al tope se saltan)
 
-/** Un recordatorio "cuenta" si se generó en Pey (los FAILED no le llegaron al cliente). */
-export const reminderChargeWhere = { origin: "AUTO", status: { not: "FAILED" } } as const;
+/** Un recordatorio "cuenta" si se generó en Pey (los FAILED no le llegaron al cliente; los pagos dobles no son recordatorios). */
+export const reminderChargeWhere = { origin: "AUTO", status: { not: "FAILED" }, duplicate: false } as const;
 
 /** Fin del día de hoy en CDMX (UTC-6 todo el año desde 2022). */
 export function endOfTodayMX(now = new Date()): Date {
@@ -67,7 +67,7 @@ export async function runCobros(
     select: {
       id: true,
       charges: {
-        where: { origin: "AUTO" },
+        where: { origin: "AUTO", duplicate: false },
         select: { status: true, createdAt: true },
       },
     },

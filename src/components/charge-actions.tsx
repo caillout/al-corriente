@@ -24,40 +24,76 @@ function QrIcon() {
   );
 }
 
-/** Botones "Cobrar al celular" y "Generar QR" para un abono pendiente. */
-export function ChargeActions({ installmentId, again = false }: { installmentId: string; again?: boolean }) {
+/**
+ * Botones "Cobrar al celular" y "Generar QR" para un abono pendiente.
+ * Pey no deja cancelar cobros, así que no mandamos uno nuevo si ya hay otro esperando:
+ * - `pushWaiting`: ya hay un cobro al celular vigente. Se puede "Reenviar" solo cuando `resendReady`
+ *   (pasaron 10 minutos); antes, el botón dice a qué hora se habilita (`resendAtLabel`).
+ * - `qrLive`: ya hay un QR vigente (se ve arriba); generar otro regresaría el mismo.
+ */
+export function ChargeActions({
+  installmentId,
+  pushWaiting = false,
+  resendReady = false,
+  resendAtLabel,
+  qrLive = false,
+}: {
+  installmentId: string;
+  pushWaiting?: boolean;
+  resendReady?: boolean;
+  resendAtLabel?: string;
+  qrLive?: boolean;
+}) {
+  const resend = pushWaiting && resendReady;
   const [pushState, pushAction, pushPending] = useActionState<ChargeState>(
-    chargeInstallment.bind(null, installmentId, "PUSH"),
+    chargeInstallment.bind(null, installmentId, "PUSH", resend),
     {},
   );
   const [qrState, qrAction, qrPending] = useActionState<ChargeState>(
-    chargeInstallment.bind(null, installmentId, "QR"),
+    chargeInstallment.bind(null, installmentId, "QR", false),
     {},
   );
   const busy = pushPending || qrPending;
-  // Mostramos el error más reciente de los dos botones.
-  const error =
-    (pushState.at ?? 0) >= (qrState.at ?? 0) ? pushState.error ?? qrState.error : qrState.error ?? pushState.error;
+  // Mostramos el mensaje más reciente de los dos botones.
+  const latest = (pushState.at ?? 0) >= (qrState.at ?? 0) ? pushState : qrState;
+  const error = latest.error;
+  const notice = latest.notice;
+  const pushBlocked = pushWaiting && !resendReady;
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={cx("grid gap-2", qrLive ? "grid-cols-1" : "grid-cols-2")}>
         <form action={pushAction}>
-          <button type="submit" className={cx(btn.primary, "w-full whitespace-nowrap px-2.5")} disabled={busy}>
+          <button type="submit" className={cx(btn.primary, "w-full whitespace-nowrap px-2.5")} disabled={busy || pushBlocked}>
             {pushPending ? <Spinner /> : <PhoneIcon />}
-            {pushPending ? "Enviando…" : again ? "Reenviar al celular" : "Cobrar al celular"}
+            {pushPending
+              ? "Enviando…"
+              : pushBlocked
+                ? resendAtLabel
+                  ? `Reenviar a las ${resendAtLabel}`
+                  : "Cobro enviado"
+                : resend
+                  ? "Reenviar al celular"
+                  : "Cobrar al celular"}
           </button>
         </form>
-        <form action={qrAction}>
-          <button type="submit" className={cx(btn.secondary, "w-full whitespace-nowrap px-2.5")} disabled={busy}>
-            {qrPending ? <Spinner /> : <QrIcon />}
-            {qrPending ? "Generando…" : again ? "Nuevo QR" : "Generar QR"}
-          </button>
-        </form>
+        {!qrLive && (
+          <form action={qrAction}>
+            <button type="submit" className={cx(btn.secondary, "w-full whitespace-nowrap px-2.5")} disabled={busy}>
+              {qrPending ? <Spinner /> : <QrIcon />}
+              {qrPending ? "Generando…" : "Generar QR"}
+            </button>
+          </form>
+        )}
       </div>
       {error && !busy && (
         <p role="alert" className="rounded-2xl bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">
           {error}
+        </p>
+      )}
+      {!error && notice && !busy && (
+        <p role="status" className="rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
+          {notice}
         </p>
       )}
     </div>

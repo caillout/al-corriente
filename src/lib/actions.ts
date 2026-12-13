@@ -6,11 +6,13 @@ import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getBusiness } from "@/lib/queries";
-import { buildSchedule } from "@/lib/schedule";
-import { expireStaleCharges, sendInstallmentCharge, type ChargeKind } from "@/lib/charges";
+import { buildSchedule, centsToDecimalString, type Frequency } from "@/lib/schedule";
+import { PUSH_RESEND_AFTER_MS, expireStaleCharges, payableInBankWhere, sendInstallmentCharge, type ChargeKind } from "@/lib/charges";
+import { MAX_PAYMENTS, MAX_PLAN_PESOS, MIN_PLAN_CENTS, MSG, cashMismatch, paymentsFit } from "@/lib/plan-rules";
+import { settleInstallment } from "@/lib/settle";
 import { MAX_REMINDERS, runCobros } from "@/lib/cobros";
 import { demoModeEnabled } from "@/lib/demo";
-import { daysFromToday } from "@/lib/format";
+import { daysFromToday, shortDate, time } from "@/lib/format";
 import { looksLikeAccessToken, newAccessToken } from "@/lib/token";
 import {
   SESSION_COOKIE,
@@ -73,7 +75,7 @@ export async function logout() {
   redirect("/login");
 }
 
-// ---------- Alta de cliente + plan ----------
+// ---------- Alta de cliente + plan / plan nuevo para un cliente ----------
 
 const money = z
   .string()
@@ -82,11 +84,44 @@ const money = z
   .pipe(
     z
       .string()
-      .regex(/^\d+(\.\d{1,2})?$/, "Escribe el monto en pesos, por ejemplo 12500 o 12500.50")
+      .regex(/^\d+(\.\d{1,2})?$/, MSG.moneyFormat)
       .transform(Number)
-      .refine((n) => n >= 1, "El monto debe ser de al menos $1")
-      .refine((n) => n <= 9_999_999, "Ese monto es demasiado grande"),
+      .refine((n) => Math.round(n * 100) >= MIN_PLAN_CENTS, MSG.moneyMin)
+      .refine((n) => n <= MAX_PLAN_PESOS, MSG.moneyMax),
   );
+
+/** Campos del plan: los mismos en el alta de cliente y en "Nuevo plan". */
+const planFields = {
+  concept: z.string().trim().min(2, "¿Qué está pagando? Ej. Sala 3 piezas").max(60, "Máximo 60 letras"),
+  cashPrice: money,
+  total: money,
+  count: z
+    .string()
+    .trim()
+    .min(1, "Escribe cuántos pagos")
+    .transform(Number)
+    .pipe(
+      z
+        .number({ message: "Escribe cuántos pagos" })
+        .int("Debe ser un número entero")
+        .min(1, "Al menos 1 pago")
+        .max(MAX_PAYMENTS, `Máximo ${MAX_PAYMENTS} pagos`),
+    ),
+  frequency: z.enum(["WEEKLY", "BIWEEKLY", "MONTHLY"], { message: "Elige cada cuándo paga" }),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige la fecha del primer pago"),
+};
+
+type PlanInput = { concept: string; cashPrice: number; total: number; count: number; frequency: Frequency; startDate: string };
+
+function checkPlan(d: PlanInput, ctx: z.RefinementCtx) {
+  if (!Number.isFinite(d.total) || !Number.isFinite(d.cashPrice) || !Number.isInteger(d.count)) return; // ya hay otro error
+  const totalCents = Math.round(d.total * 100);
+  const mismatch = cashMismatch(totalCents, Math.round(d.cashPrice * 100));
+  if (mismatch) ctx.addIssue({ code: "custom", path: ["total"], message: mismatch });
+  if (!paymentsFit(totalCents, d.count)) ctx.addIssue({ code: "custom", path: ["count"], message: MSG.tooManyPayments });
+}
+
+const newPlanSchema = z.object(planFields).superRefine(checkPlan);
 
 const newCustomerSchema = z
   .object({
@@ -95,39 +130,26 @@ const newCustomerSchema = z
       .string()
       .transform((s) => s.replace(/\D/g, "").replace(/^52(?=\d{10}$)/, ""))
       .pipe(z.string().regex(/^\d{10}$/, "El celular debe tener 10 dígitos")),
-    concept: z.string().trim().min(2, "¿Qué está pagando? Ej. Sala 3 piezas").max(60, "Máximo 60 letras"),
-    cashPrice: money,
-    total: money,
-    count: z
-      .string()
-      .trim()
-      .min(1, "Escribe cuántos pagos")
-      .transform(Number)
-      .pipe(
-        z
-          .number({ message: "Escribe cuántos pagos" })
-          .int("Debe ser un número entero")
-          .min(1, "Al menos 1 pago")
-          .max(120, "Máximo 120 pagos"),
-      ),
-    frequency: z.enum(["WEEKLY", "BIWEEKLY", "MONTHLY"], { message: "Elige cada cuándo paga" }),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige la fecha del primer pago"),
+    ...planFields,
     notes: z.string().trim().max(300).optional(),
     consent: z.literal("on", { message: "Confirma que tu cliente aceptó recibir sus cobros por CoDi en este celular" }),
   })
-  // Candado anti-crédito: lo que paga en abonos es exactamente el precio de contado.
-  .refine((d) => Math.round(d.total * 100) <= Math.round(d.cashPrice * 100), {
-    path: ["total"],
-    message: "Abona no permite intereses ni recargos: el total debe ser igual al precio de contado",
-  })
-  .refine((d) => Math.round(d.total * 100) >= Math.round(d.cashPrice * 100), {
-    path: ["total"],
-    message: "El total debe ser igual al precio de contado",
-  })
-  .refine((d) => Math.round(d.total * 100) >= d.count, {
-    path: ["count"],
-    message: "Son demasiados pagos para ese monto",
-  });
+  .superRefine(checkPlan);
+
+/** Datos de Prisma para crear el plan con su calendario. */
+function planCreateData(d: PlanInput) {
+  const totalCents = Math.round(d.total * 100);
+  const schedule = buildSchedule(totalCents, d.count, d.frequency, d.startDate);
+  return {
+    concept: d.concept,
+    totalAmount: centsToDecimalString(totalCents),
+    cashPrice: centsToDecimalString(Math.round(d.cashPrice * 100)),
+    installments: d.count,
+    frequency: d.frequency,
+    startDate: schedule[0].dueDate,
+    items: { create: schedule },
+  };
+}
 
 export async function createCustomerWithPlan(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAuth();
@@ -137,8 +159,6 @@ export async function createCustomerWithPlan(_prev: FormState, formData: FormDat
     return { fieldErrors: issuesToFieldErrors(parsed.error), values };
   }
   const d = parsed.data;
-  const totalCents = Math.round(d.total * 100);
-  const schedule = buildSchedule(totalCents, d.count, d.frequency, d.startDate);
 
   let customerId: string;
   try {
@@ -151,17 +171,7 @@ export async function createCustomerWithPlan(_prev: FormState, formData: FormDat
         notes: d.notes || null,
         accessToken: newAccessToken(),
         consentAt: new Date(),
-        plans: {
-          create: {
-            concept: d.concept,
-            totalAmount: (totalCents / 100).toFixed(2),
-            cashPrice: (Math.round(d.cashPrice * 100) / 100).toFixed(2),
-            installments: d.count,
-            frequency: d.frequency,
-            startDate: schedule[0].dueDate,
-            items: { create: schedule },
-          },
-        },
+        plans: { create: planCreateData(d) },
       },
     });
     customerId = customer.id;
@@ -173,13 +183,77 @@ export async function createCustomerWithPlan(_prev: FormState, formData: FormDat
   redirect(`/clientes/${customerId}?nuevo=1`);
 }
 
+export async function createPlanForCustomer(customerId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAuth();
+  const values = formValues(formData);
+  const parsed = newPlanSchema.safeParse(values);
+  if (!parsed.success) {
+    return { fieldErrors: issuesToFieldErrors(parsed.error), values };
+  }
+  const business = await getBusiness();
+  const customer = await db.customer.findFirst({ where: { id: customerId, businessId: business.id }, select: { id: true } });
+  if (!customer) return { error: "Este cliente ya no existe.", values };
+  try {
+    await db.paymentPlan.create({ data: { customerId: customer.id, ...planCreateData(parsed.data) } });
+  } catch (e) {
+    console.error("createPlanForCustomer", e);
+    return { error: "No pudimos guardar el plan. Intenta de nuevo.", values };
+  }
+  revalidatePath("/");
+  redirect(`/clientes/${customer.id}?nuevo=1`);
+}
+
+// ---------- Eliminar cliente ----------
+
+export async function deleteCustomer(customerId: string, _prev: SimpleState): Promise<SimpleState> {
+  void _prev;
+  await requireAuth();
+  const business = await getBusiness();
+  const customer = await db.customer.findFirst({ where: { id: customerId, businessId: business.id }, select: { id: true } });
+  if (!customer) return { error: "Este cliente ya no existe.", at: Date.now() };
+
+  // Antes de decidir, confirma con Pey los cobros pendientes (alguno pudo haberse pagado o vencido).
+  await expireStaleCharges({ customerId: customer.id });
+  const inScope = { installment: { plan: { customerId: customer.id } } };
+  // Pey no permite cancelar cobros: si borramos al cliente con uno vivo y lo paga, ese dinero llegaría
+  // sin cliente al que aplicarlo. Esperamos a que venza.
+  const now = new Date();
+  const live = await db.charge.findFirst({
+    where: { ...inScope, ...payableInBankWhere(now) },
+    orderBy: { expiresAt: "desc" },
+    select: { expiresAt: true },
+  });
+  if (live) {
+    const until = live.expiresAt
+      ? ` hasta ${daysFromToday(live.expiresAt, now) === 0 ? "hoy" : `el ${shortDate(live.expiresAt, now)}`} a las ${time(live.expiresAt)}`
+      : "";
+    return {
+      error: `No se puede borrar todavía: tiene un cobro CoDi que puede pagar en su banco${until}; bórralo cuando venza.`,
+      at: Date.now(),
+    };
+  }
+  const owed = await db.charge.count({ where: { ...inScope, duplicate: true, refundedAt: null } });
+  if (owed > 0) {
+    return { error: "Tiene un pago doble por devolver. Devuélveselo y toca \"Ya lo devolví\" antes de borrarlo.", at: Date.now() };
+  }
+  try {
+    await db.customer.delete({ where: { id: customer.id } }); // en cascada: planes, abonos y cobros
+  } catch (e) {
+    console.error("deleteCustomer", e);
+    return { error: "No pudimos borrar al cliente. Intenta de nuevo.", at: Date.now() };
+  }
+  revalidatePath("/");
+  redirect("/");
+}
+
 // ---------- Cobros CoDi ----------
 
-export type ChargeState = { error?: string; ok?: boolean; at?: number };
+export type ChargeState = { error?: string; ok?: boolean; notice?: string; at?: number };
 
 export async function chargeInstallment(
   installmentId: string,
   kind: ChargeKind,
+  resend: boolean,
   _prev: ChargeState,
 ): Promise<ChargeState> {
   void _prev;
@@ -191,14 +265,25 @@ export async function chargeInstallment(
   });
   if (!inst) return { error: "Ese abono ya no existe." };
   if (inst.status === "PAID") return { error: "Ese abono ya está pagado. 🎉" };
+  let sent: Awaited<ReturnType<typeof sendInstallmentCharge>>;
   try {
-    await sendInstallmentCharge(installmentId, kind);
+    sent = await sendInstallmentCharge(installmentId, kind, { resend });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Algo falló al generar el cobro.";
     return { error: msg, at: Date.now() };
   }
   refresh();
-  return { ok: true, at: Date.now() };
+  // Pey no deja cancelar cobros: si ya había uno esperando, no mandamos otro y lo decimos claro.
+  let notice: string | undefined;
+  if (sent.reused && kind === "PUSH") {
+    const resendAt = new Date(sent.createdAt.getTime() + PUSH_RESEND_AFTER_MS);
+    notice = `No le mandamos otro: el que le llegó a las ${time(sent.createdAt)} sigue esperando su pago. ${
+      resendAt > new Date() ? `A partir de las ${time(resendAt)} podrás reenviarlo; mientras, ` : "Si no lo ve, "
+    }puedes mostrarle el QR.`;
+  } else if (sent.reused) {
+    notice = "Ya tenía un QR vigente: es el mismo, para que no pague dos veces.";
+  }
+  return { ok: true, notice, at: Date.now() };
 }
 
 // ---------- Pago en efectivo (registrado a mano) ----------
@@ -217,13 +302,26 @@ export async function registerCashPayment(installmentId: string, _prev: SimpleSt
   if (inst.status === "PAID") return { error: "Ese abono ya está pagado.", at: Date.now() };
 
   const now = new Date();
-  await db.$transaction(async (tx) => {
-    await tx.installment.update({ where: { id: inst.id }, data: { status: "PAID", paidAt: now, method: "CASH" } });
-    // Los cobros CoDi que seguían vigentes ya no aplican.
-    await tx.charge.updateMany({ where: { installmentId: inst.id, status: "PENDING" }, data: { status: "EXPIRED" } });
-    const remaining = await tx.installment.count({ where: { planId: inst.planId, status: { not: "PAID" } } });
-    if (remaining === 0) await tx.paymentPlan.update({ where: { id: inst.planId }, data: { status: "COMPLETED" } });
+  // Los cobros CoDi que seguían vigentes quedan CANCELLED (en Pey siguen vivos hasta vencer: si aun así
+  // los paga, la reconciliación lo detecta como pago doble).
+  const r = await db.$transaction((tx) => settleInstallment(tx, inst.id, now, "CASH"));
+  if (!r.settled) return { error: "Ese abono ya está pagado.", at: Date.now() };
+  revalidatePath("/");
+  refresh();
+  return { ok: true, at: Date.now() };
+}
+
+// ---------- Pagos dobles: "Ya lo devolví" ----------
+
+export async function markDuplicateRefunded(chargeId: string, _prev: SimpleState): Promise<SimpleState> {
+  void _prev;
+  await requireAuth();
+  const business = await getBusiness();
+  const r = await db.charge.updateMany({
+    where: { id: chargeId, duplicate: true, refundedAt: null, installment: { plan: { customer: { businessId: business.id } } } },
+    data: { refundedAt: new Date() },
   });
+  if (r.count === 0) return { error: "Ese pago ya estaba marcado como devuelto.", at: Date.now() };
   revalidatePath("/");
   refresh();
   return { ok: true, at: Date.now() };
@@ -323,14 +421,14 @@ export async function payFromAccount(
   const now = new Date();
 
   // Si ya hay un cobro vigente de ese tipo, lo reutilizamos: no se generan cobros de más.
-  // (Al celular se puede volver a mandar, pero no antes de 3 minutos.)
+  // (Al celular se puede volver a mandar, pero no antes de 10 minutos: cada push es una solicitud más en su banco.)
   const live = await db.charge.findFirst({
     where: {
       installmentId: inst.id,
       kind,
       status: "PENDING",
       expiresAt: { gt: new Date(now.getTime() + 60_000) },
-      ...(kind === "PUSH" ? { createdAt: { gt: new Date(now.getTime() - 3 * 60_000) } } : {}),
+      ...(kind === "PUSH" ? { createdAt: { gt: new Date(now.getTime() - PUSH_RESEND_AFTER_MS) } } : {}),
     },
     orderBy: { createdAt: "desc" },
     select: { id: true },
@@ -356,7 +454,7 @@ export async function payFromAccount(
   }
 
   try {
-    const charge = await sendInstallmentCharge(inst.id, kind, { origin: "CUSTOMER" });
+    const charge = await sendInstallmentCharge(inst.id, kind, { origin: "CUSTOMER", resend: true });
     refresh();
     return { chargeId: charge.id, at: Date.now() };
   } catch (e) {

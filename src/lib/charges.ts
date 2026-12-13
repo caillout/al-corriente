@@ -40,17 +40,44 @@ function normalizePhone(phone: string): string {
   return digits;
 }
 
+/** Un push nuevo para el mismo abono solo se permite (con resend) cuando el anterior tiene al menos esto. */
+export const PUSH_RESEND_AFTER_MS = 10 * 60_000;
+
+export type SentCharge = Charge & { reused: boolean };
+
+/** Un intento de cobro que no recibió respuesta de Pey en este tiempo se da por fallido. */
+const STUCK_CHARGE_MS = 5 * 60_000;
+
+/**
+ * Cobros que el cliente todavía puede pagar en la app de su banco: los que no han llegado a su
+ * vencimiento en Pey, aunque aquí ya no estén PENDING (CANCELLED porque el abono se pagó por otro
+ * lado, o EXPIRED por el modo demo): Pey no permite cancelarlos y siguen vivos hasta que vencen.
+ */
+export function payableInBankWhere(now: Date = new Date()): Prisma.ChargeWhereInput {
+  return {
+    OR: [
+      { status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      { status: { in: ["CANCELLED", "EXPIRED"] }, expiresAt: { gt: now } },
+    ],
+  };
+}
+
 /**
  * Genera un cobro CoDi real en Pey para un abono y lo guarda en la tabla Charge.
  * PUSH: notificación al celular del cliente (POST /codi/pn).
  * QR: código QR que el cliente escanea (POST /codi/qr).
  * Marca el Installment como SENT. Lanza Error con mensaje legible si Pey falla.
+ *
+ * Sin duplicados: si el abono ya tiene un cobro PENDING vigente del mismo tipo, lo regresa
+ * (reused = true) en vez de crear otro. Pey no permite cancelar cobros, así que cada push de más
+ * es una solicitud extra en la app del banco del cliente (y un posible pago doble).
+ * Excepción: `resend: true` con un push pendiente de más de 10 minutos manda uno nuevo.
  */
 export async function sendInstallmentCharge(
   installmentId: string,
   kind: ChargeKind,
-  opts: { origin?: ChargeOrigin } = {},
-): Promise<Charge> {
+  opts: { origin?: ChargeOrigin; resend?: boolean } = {},
+): Promise<SentCharge> {
   const origin = opts.origin ?? "BUSINESS";
   if (kind !== "PUSH" && kind !== "QR") throw new ChargeError("Tipo de cobro inválido (PUSH o QR).");
 
@@ -65,23 +92,6 @@ export async function sendInstallmentCharge(
   const { plan } = installment;
   const { customer } = plan;
   const { business } = customer;
-
-  // Un QR se puede pagar varias veces mientras está vigente: si ya hay uno
-  // pendiente y vigente para este abono, lo reutilizamos para no duplicar pagos.
-  if (kind === "QR") {
-    const existing = await db.charge.findFirst({
-      where: {
-        installmentId,
-        kind: "QR",
-        status: "PENDING",
-        qrString: { not: null },
-        expiresAt: { gt: new Date(Date.now() + 60_000) },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-    if (existing) return existing;
-  }
-
   const amount = Number(installment.amount.toFixed(2));
   if (!(amount > 0) || amount > 1_000_000) {
     throw new ChargeError("El monto del abono debe ser mayor a 0 y hasta 1,000,000 MXN.");
@@ -96,11 +106,36 @@ export async function sendInstallmentCharge(
   const bankAccountId = business.peyBankAccountId || process.env.PEY_DEFAULT_BANK_ACCOUNT_ID || undefined;
   const numRef = newNumRef();
 
-  // 1) Registramos el intento antes de llamar a Pey (si el webhook llega muy
-  //    rápido, ya existe el Charge con su chargeId en metadata).
-  const charge = await db.charge.create({
-    data: { installmentId, kind, origin, amount: installment.amount, numRef, status: "PENDING" },
+  // 1) Bajo candado de la fila del abono (dos clics seguidos no crean dos cobros): si ya hay uno
+  //    vigente del mismo tipo lo regresamos; si no, registramos el intento antes de llamar a Pey
+  //    (si el webhook llega muy rápido, ya existe el Charge con su chargeId en metadata).
+  const started = await db.$transaction(async (tx): Promise<{ reused: Charge } | { created: Charge }> => {
+    await tx.$queryRaw`SELECT id FROM "Installment" WHERE id = ${installmentId} FOR UPDATE`;
+    const now = Date.now();
+    const live = await tx.charge.findFirst({
+      where: {
+        installmentId,
+        kind,
+        status: "PENDING",
+        // Un QR se puede pagar varias veces mientras está vigente: reutilizarlo evita pagos dobles.
+        OR: [
+          { expiresAt: { gt: new Date(now + 60_000) }, ...(kind === "QR" ? { qrString: { not: null } } : {}) },
+          { expiresAt: null, createdAt: { gt: new Date(now - 60_000) } }, // otro clic lo está generando ahorita
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    if (live) {
+      const canResend = kind === "PUSH" && opts.resend && now - live.createdAt.getTime() >= PUSH_RESEND_AFTER_MS;
+      if (!canResend) return { reused: live };
+    }
+    const created = await tx.charge.create({
+      data: { installmentId, kind, origin, amount: installment.amount, numRef, status: "PENDING" },
+    });
+    return { created };
   });
+  if ("reused" in started) return { ...started.reused, reused: true };
+  const charge = started.created;
   const metadata = { installmentId, chargeId: charge.id };
 
   try {
@@ -148,7 +183,7 @@ export async function sendInstallmentCharge(
       where: { id: installmentId, status: { not: "PAID" } },
       data: { status: "SENT" },
     });
-    return updated;
+    return { ...updated, reused: false };
   } catch (err) {
     await db.charge
       .update({ where: { id: charge.id }, data: { status: "FAILED" } })
@@ -167,20 +202,24 @@ export async function sendInstallmentCharge(
 }
 
 /**
- * Respaldo del webhook: le pregunta a Pey por los cobros que siguen pendientes (o que
- * vencieron hace poco) y, si ya se pagaron, los aplica con la misma lógica idempotente
- * del webhook (eventId "reconcile:<transactionId>"). Así un aviso perdido no deja un
- * abono pagado como pendiente. Nunca lanza: si Pey falla, se reintenta en la siguiente carga.
+ * Respaldo del webhook: le pregunta a Pey por los cobros que todavía se pueden pagar (o que se
+ * pudieron pagar hace poco) y, si ya se pagaron, los aplica con la misma lógica idempotente del
+ * webhook (eventId "reconcile:<transactionId>"; además processPeyEvent deduplica por transactionId).
+ * Incluye cobros CANCELLED/EXPIRED recientes (en Pey siguen vivos hasta su vencimiento: un pago
+ * tardío es un pago doble que hay que devolver) y QR ya pagados pero vigentes (se pueden pagar dos veces).
+ * Nunca lanza: si Pey falla, se reintenta en la siguiente carga.
  */
 export async function reconcilePendingCharges(
   scope: { customerId?: string; planId?: string; chargeId?: string } = {},
   now: Date = new Date(),
 ): Promise<number> {
   if (!process.env.PEY_API_KEY) return 0;
+  const recent = new Date(now.getTime() - 48 * 3600_000);
   const where: Prisma.ChargeWhereInput = {
     OR: [
       { status: "PENDING" },
-      { status: "EXPIRED", updatedAt: { gte: new Date(now.getTime() - 48 * 3600_000) } },
+      { status: { in: ["EXPIRED", "CANCELLED"] }, OR: [{ expiresAt: null }, { expiresAt: { gte: recent } }], updatedAt: { gte: recent } },
+      { status: "PAID", kind: "QR", duplicate: false, peyQrId: { not: null }, expiresAt: { gt: now } },
     ],
     AND: [{ OR: [{ peyTransactionId: { not: null } }, { peyQrId: { not: null } }] }],
   };
@@ -190,33 +229,37 @@ export async function reconcilePendingCharges(
 
   const charges = await db.charge.findMany({
     where,
-    orderBy: { createdAt: "desc" },
-    take: 5,
+    // PENDING primero (el orden del enum): son los que el cliente todavía puede estar pagando.
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    take: 8,
     select: { id: true, kind: true, peyTransactionId: true, peyQrId: true },
   });
 
   let applied = 0;
   for (const c of charges) {
     try {
-      let paid: { id: string; amount?: number; datePaid?: number | null; metadata?: Record<string, unknown> | null } | undefined;
+      type Paid = { id: string; amount?: number; datePaid?: number | null; metadata?: Record<string, unknown> | null };
+      let paid: Paid[] = [];
       let type: "codi.pn.payment_received" | "codi.qr.payment_received" = "codi.pn.payment_received";
       if (c.kind === "QR" && c.peyQrId) {
         type = "codi.qr.payment_received";
-        paid = (await listQrTransactions(c.peyQrId)).find((t) => t.status === "PAID");
+        // Cada pago al QR es una transacción: todas cuentan (un QR pagado dos veces = pago doble).
+        paid = (await listQrTransactions(c.peyQrId)).filter((t) => t.status === "PAID");
       } else if (c.peyTransactionId) {
         const t = await getTransaction(c.peyTransactionId);
-        if (t.status === "PAID") paid = t;
+        if (t.status === "PAID") paid = [t];
       }
-      if (!paid) continue;
-      const r = await processPeyEvent(`reconcile:${paid.id}`, {
-        type,
-        transactionId: paid.id,
-        ...(type === "codi.qr.payment_received" ? { codiQrId: c.peyQrId } : {}),
-        amount: paid.amount,
-        datePaid: paid.datePaid ?? undefined,
-        metadata: { ...(paid.metadata ?? {}), chargeId: c.id },
-      });
-      if (r.status === "paid") applied++;
+      for (const p of paid) {
+        const r = await processPeyEvent(`reconcile:${p.id}`, {
+          type,
+          transactionId: p.id,
+          ...(type === "codi.qr.payment_received" ? { codiQrId: c.peyQrId } : {}),
+          amount: p.amount,
+          datePaid: p.datePaid ?? undefined,
+          metadata: { ...(p.metadata ?? {}), chargeId: c.id },
+        });
+        if (r.status === "paid" || r.status === "duplicate_payment") applied++;
+      }
     } catch (err) {
       console.warn(`[reconcile] no se pudo consultar Pey para Charge ${c.id}:`, err instanceof Error ? err.message : err);
     }
@@ -243,6 +286,21 @@ export async function expireStaleCharges(
   const expired = await db.charge.updateMany({
     where: { status: "PENDING", expiresAt: { lt: now }, installment: instScope },
     data: { status: "EXPIRED" },
+  });
+
+  // Un cobro sin vencimiento es uno que nunca terminó de crearse en Pey (el proceso se cortó entre
+  // guardar el intento y la respuesta de Pey). Pasados unos minutos ya no va a llegar: FAILED, para
+  // que no bloquee cobros nuevos ni el borrado del cliente.
+  await db.charge.updateMany({
+    where: {
+      status: "PENDING",
+      expiresAt: null,
+      peyTransactionId: null,
+      peyQrId: null,
+      createdAt: { lt: new Date(now.getTime() - STUCK_CHARGE_MS) },
+      installment: instScope,
+    },
+    data: { status: "FAILED" },
   });
 
   const reopened = await db.installment.updateMany({

@@ -93,6 +93,13 @@ async function AccountContent({ params }: { params: PageProps<"/c/[token]">["par
         </PaidCelebration>
       )}
 
+      {acct.owedCents > 0 && (
+        <Card className="px-5 py-4 text-sm text-stone-700">
+          Nos llegó tu pago dos veces. {acct.businessName} te va a devolver{" "}
+          <strong className="tabular">{money(acct.owedCents / 100)}</strong>.
+        </Card>
+      )}
+
       {acct.plans.length === 0 && (
         <Card className="px-6 py-10 text-center text-sm text-stone-500">Todavía no tienes abonos con {acct.businessName}.</Card>
       )}
@@ -245,7 +252,7 @@ function InstallmentLine({ item, now }: { item: Item; now: Date }) {
   const live = liveCharge(item, now);
   const d = daysFromToday(item.dueDate, now);
   const overdue = !paid && d < 0;
-  const paidCharge = item.charges.find((c) => c.status === "PAID");
+  const paidCharge = item.charges.find((c) => c.status === "PAID" && !c.duplicate);
   const folio = paidCharge ? (paidCharge.peyCodiId ?? paidCharge.numRef) : null;
 
   let chip;
