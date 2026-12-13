@@ -51,13 +51,14 @@ const metadataSchema = z.record(z.string(), z.unknown()).nullish();
 const paymentReceivedSchema = z.object({
   type: z.enum(["codi.pn.payment_received", "codi.qr.payment_received"]),
   transactionId: z.string().min(1),
-  codiQrId: z.string().optional(), // solo QR
-  amount: z.coerce.number().optional(),
-  datePaid: z.coerce.number().optional(), // unix segundos
-  numRef: z.coerce.string().optional(),
-  concept: z.string().optional(),
-  bankAccountId: z.string().optional(),
-  apiKeyId: z.string().optional(),
+  // Pey manda null en los campos que no aplican (p. ej. bankAccountId: null), así que todo es nullish.
+  codiQrId: z.string().nullish(), // solo QR
+  amount: z.coerce.number().nullish(),
+  datePaid: z.coerce.number().nullish(), // unix segundos
+  numRef: z.coerce.string().nullish(),
+  concept: z.string().nullish(),
+  bankAccountId: z.string().nullish(),
+  apiKeyId: z.string().nullish(),
   metadata: metadataSchema,
 });
 type PaymentReceived = z.infer<typeof paymentReceivedSchema>;
@@ -136,7 +137,7 @@ export async function processPeyEvent(eventId: string, rawPayload: unknown): Pro
           return { status: "already_paid", chargeId: charge.id } as const;
         }
 
-        if (e.amount !== undefined && Math.abs(e.amount - Number(charge.amount)) > 0.005) {
+        if (e.amount != null && Math.abs(e.amount - Number(charge.amount)) > 0.005) {
           console.warn(`[webhook] monto distinto en Charge ${charge.id}: esperado ${charge.amount}, recibido ${e.amount}`);
         }
 
@@ -181,6 +182,12 @@ export async function processPeyEvent(eventId: string, rawPayload: unknown): Pro
         });
         return { status: "bank_account_updated", updated: r.count } as const;
       });
+    }
+
+    // Un pago que no pudimos leer no se marca como procesado: respondemos error para que Pey reintente.
+    if (type === "codi.pn.payment_received" || type === "codi.qr.payment_received") {
+      console.error(`[webhook] ${type} con formato inesperado:`, pay.error.issues);
+      throw new Error(`Evento ${type} con formato inesperado`);
     }
 
     // --- Cualquier otro evento: solo se guarda ---
