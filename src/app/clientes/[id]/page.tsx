@@ -192,20 +192,33 @@ async function CustomerDetail({
       )}
 
       {duplicates.length > 0 && (
-        <Card className="space-y-3 bg-rose-50 p-5 ring-1 ring-inset ring-rose-300">
-          {duplicates.map((d) => (
-            <div key={d.id} className="space-y-2">
-              <p className="font-semibold text-rose-800">
-                Pagó dos veces, devuélvele <span className="tabular">{money(d.cents / 100)}</span>
-              </p>
-              <p className="text-sm text-rose-900/80">
-                Le entró un segundo pago del abono {d.number} de {d.of} ({d.concept}) el {shortDate(d.paidAt, now)} a las {time(d.paidAt)}.
-                Regrésaselo por transferencia o en efectivo y márcalo aquí.
-              </p>
-              <RefundButton chargeId={d.id} amountLabel={money(d.cents / 100)} />
-            </div>
-          ))}
-        </Card>
+        // No es <Card>: Card trae bg-white y ring gris, y cx no resuelve conflictos de clases, así que el rojo no se veía.
+        <div role="alert" className="divide-y divide-rose-200 rounded-3xl border-2 border-rose-500 bg-rose-50 p-5 text-rose-900 shadow-sm">
+          {duplicates.map((d) => {
+            const amount = money(d.cents / 100);
+            const refundText = `Hola ${firstName(customer.name)}, te escribe ${customer.business.name}. Vimos que el abono ${d.number} de "${d.concept}" se pagó dos veces (${amount} de más). Te lo vamos a devolver: ¿nos pasas tu CLABE o prefieres que te lo entreguemos en efectivo en la tienda?`;
+            return (
+              <div key={d.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+                <p className="flex items-start gap-2 font-bold text-rose-700">
+                  <svg viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0" fill="currentColor" aria-hidden>
+                    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5a1.25 1.25 0 0 1 1.25 1.25v4.5a1.25 1.25 0 0 1-2.5 0v-4.5A1.25 1.25 0 0 1 12 7Zm0 10.5a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z" />
+                  </svg>
+                  <span>
+                    Pagó dos veces el abono {d.number}: devuélvele <span className="tabular">{amount}</span>
+                  </span>
+                </p>
+                <p className="text-sm text-rose-800">
+                  Le entró un segundo pago del abono {d.number} de {d.of} ({d.concept}) el {shortDate(d.paidAt, now)} a las {time(d.paidAt)}.
+                  Regrésaselo por transferencia o en efectivo y márcalo aquí.
+                </p>
+                <a href={waLink(customer.phone, refundText)} target="_blank" rel="noopener noreferrer" className={cx(btn.whatsapp, "w-full")}>
+                  <WhatsAppIcon /> Avisarle por WhatsApp
+                </a>
+                <RefundButton chargeId={d.id} amountLabel={amount} />
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {sp.nuevo === "1" && !recent && (
