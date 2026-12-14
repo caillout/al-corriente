@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
 import { CashPaymentButton } from "@/components/cash-payment-button";
 import { ChargeActions } from "@/components/charge-actions";
+import { beneficiaryName } from "@/lib/beneficiary";
 import { CopyButton } from "@/components/copy-button";
 import { DeleteCustomerButton, RefundButton } from "@/components/customer-actions";
 import { DemoAdvance } from "@/components/demo-advance";
@@ -124,6 +125,8 @@ async function CustomerDetail({
     .sort((a, b) => b.paidAt!.getTime() - a.paidAt!.getTime())[0];
   const recentPlan = recent ? customer.plans.find((p) => p.id === recent.planId) : undefined;
 
+  const beneficiary = beneficiaryName();
+
   return (
     <div className="space-y-6">
       <AutoRefresh active={waiting} />
@@ -178,6 +181,7 @@ async function CustomerDetail({
         </div>
         <div className="mt-4 space-y-1 border-t border-stone-100 pt-4">
           <NoCreditNote />
+          {beneficiary && <p className="pl-6 text-xs text-stone-500">Cada cobro cae directo en: {beneficiary}.</p>}
           {customer.consentAt && (
             <p className="pl-6 text-xs text-stone-500">Aceptó recibir sus cobros por CoDi en este celular ({shortDate(customer.consentAt, now)}).</p>
           )}

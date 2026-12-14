@@ -22,7 +22,7 @@ Con SPEI quien paga inicia y el negocio concilia capturas a mano. Con CoDi **qui
 - `GET /transaction/{id}`: respaldo. Si un webhook no llega, Al Corriente consulta a pey antes de dar un cobro por vencido.
 - Cron diario: cobros que vencen y recordatorios.
 
-Todo corre en producción con dinero real (probado con pagos desde BBVA). En la demo, el negocio es la cuenta pey del equipo: el banco muestra el nombre de su titular.
+Todo corre en producción con dinero real (probado con pagos desde BBVA). En la demo cobra la cuenta de prueba de pey: tu banco mostrará como beneficiario a su titular, "Ramón Orraca Lascurain".
 
 ## Para quién
 Negocios que venden en abonos y hoy cobran con libreta, WhatsApp y cobrador. El mismo motor sirve para rentas, colegiaturas o cuotas.

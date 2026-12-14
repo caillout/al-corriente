@@ -8,7 +8,7 @@ No hace falta instalar nada: es una web que funciona en el celular y en la compu
 1. Abre la demo y entra con la contraseña de arriba. Verás el tablero de Mueblería López: cuánto se ha cobrado, cuánto falta y quién va atrasado.
 2. Entra al cliente **"Cliente de Prueba"**. Tiene un plan de abonos de $0.01.
 3. En el siguiente abono pendiente pulsa **"Generar QR"**. Se abre la página de pago con un QR CoDi generado en ese momento con el API de pey.
-4. Abre la app de tu banco, entra a CoDi (o "Pagar con QR") y escanea el código. Acepta el cobro de $0.01.
+4. Abre la app de tu banco, entra a CoDi (o "Pagar con QR") y escanea el código. Acepta el cobro de $0.01. Tu banco mostrará como beneficiario a **"Ramón Orraca Lascurain"**: es el titular de la cuenta de prueba de pey, donde caen los cobros de la demo (la página de pago lo dice).
 5. Sin tocar nada, la página de pago cambia a **"¡Pagado!"** y el abono aparece en verde en el tablero. Eso lo hace el webhook firmado de pey.
 
 > Si tu banco no tiene CoDi activo: casi todas las apps bancarias lo activan en "CoDi" o "Cobrar y pagar con QR" en menos de un minuto. También puedes ver el flujo completo en el video.
@@ -38,5 +38,5 @@ En el detalle del cliente pulsa **"Adelantar al siguiente vencimiento"**. Simula
 - Repositorio: https://github.com/caillout/al-corriente (`pey-review` ya está invitado).
 
 ## Notas
-- La demo cobra a la cuenta de prueba de pey porque la activación de la CLABE propia tarda 5 días hábiles.
+- La demo cobra a la cuenta de prueba de pey (titular: Ramón Orraca Lascurain) porque la activación de la CLABE propia tarda 5 días hábiles. Con la CLABE propia basta cambiar la variable `PEY_BENEFICIARY_NAME`.
 - Todos los datos de clientes de la demo son ficticios.

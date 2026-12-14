@@ -7,6 +7,7 @@ import { QrImage } from "@/components/qr-image";
 import { Card, Chip, IconBadge, Logo, NoCreditNote, PeyFooter, PrivacyLink, PhoneBellIcon, Skeleton, Steps } from "@/components/ui";
 import { getPublicCharge } from "@/lib/queries";
 import { reconcilePendingCharges } from "@/lib/charges";
+import { beneficiaryName } from "@/lib/beneficiary";
 import { daysFromToday, money, shortDate, time } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -54,6 +55,7 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
     );
   }
   const now = new Date();
+  const beneficiary = beneficiaryName();
 
   const expired = c.status === "EXPIRED" || (c.status === "PENDING" && c.expiresAt !== null && c.expiresAt < now);
   const paid = c.status === "PAID";
@@ -83,7 +85,14 @@ async function PayContent({ params }: { params: PageProps<"/pay/[chargeId]">["pa
             {c.concept} · abono {c.number} de {c.of}
           </p>
           <p className="text-5xl font-bold tracking-tight tabular">{money(c.amount)}</p>
-          <p className="text-sm text-stone-500">El dinero va directo a la cuenta de {c.businessName}.</p>
+          {beneficiary ? (
+            <p className="text-sm text-stone-500">
+              Recibe: <span className="font-medium text-stone-700">{beneficiary}</span>. El dinero va directo a la cuenta bancaria del negocio; Al
+              Corriente nunca lo guarda.
+            </p>
+          ) : (
+            <p className="text-sm text-stone-500">El dinero va directo a la cuenta de {c.businessName}.</p>
+          )}
           <div className="pt-2">
             {paid ? (
               <Chip tone="green">Pagado</Chip>
