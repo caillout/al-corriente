@@ -1,6 +1,6 @@
 # Instrucciones para probar Al Corriente (≤ 1000 palabras)
 
-**Demo:** https://abona-theta.vercel.app
+**Demo:** https://al-corriente-theta.vercel.app
 **Contraseña del negocio de prueba (Mueblería López):** `[PEGAR AQUÍ LA CONTRASEÑA DE PRUEBA]`
 No hace falta instalar nada: es una web que funciona en el celular y en la computadora.
 

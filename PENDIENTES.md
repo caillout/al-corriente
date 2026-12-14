@@ -1,7 +1,8 @@
 # Al Corriente: qué falta (actualizado 13 dic 2026, ~04:00 CDMX)
 
 **Cierre: 15 dic 2026, 23:59 CDMX en https://pey.build. Meta: entregar antes de las 20:00.**
-Producción: https://abona-theta.vercel.app (se despliega solo con cada push a `main`).
+Producción: https://al-corriente-theta.vercel.app (se despliega solo con cada push a `main`).
+Dominio anterior `abona-theta.vercel.app` sigue activo: el webhook de Pey apunta ahí, no quitarlo.
 
 ## ✅ Ya funciona en producción
 - Cobro CoDi real por celular (push) y por QR con la API de Pey; probado con pagos reales desde BBVA.
@@ -30,7 +31,7 @@ Producción: https://abona-theta.vercel.app (se despliega solo con cada push a `
 5. Declaración de terceros: Next.js, React, Tailwind, Prisma, Prisma Postgres, Vercel, `standardwebhooks`, `qrcode`, `zod`, API de Pey. Todo hecho dentro del periodo.
 6. Video ≤3 min (guion en `docs/council/council-report-2026-12-13.html`): libreta con tachones → llega "abono N de M" al celular → paga → tablero de rojo a verde en vivo → cuenta del cliente → "Adelantar" muestra atraso y recordatorio. Palabras: "le llega al celular", "se marca solo". Nada de "domiciliación".
 7. Repo: dar acceso de lectura al usuario de GitHub del jurado **`pey-review`** (FAQ del portal) o hacerlo público (hoy es privado).
-8. Portal: proyecto "Abona" creado, equipo "Abona" (1/10, Norman). Descripción ya actualizada. Estado "Sin enviar". ✅ Visto con un proyecto de prueba ("Prueba", **borrarlo**): el formulario "Enviar proyecto" dice "Puedes reenviarlo mientras el hackatón siga abierto" y pide 3 campos: **product** (URL → https://abona-theta.vercel.app; no hace falta app de teléfono, una web sirve), **demo** (URL → link del video ≤3 min, p. ej. YouTube no listado o Drive público) e **Instrucciones para probarlo** (opcional → usuario/contraseña de prueba y pasos). Descripción y demás datos van en "Editar".
+8. Portal: proyecto "Abona" creado, equipo "Abona" (1/10, Norman). Descripción ya actualizada. Estado "Sin enviar". ✅ Visto con un proyecto de prueba ("Prueba", **borrarlo**): el formulario "Enviar proyecto" dice "Puedes reenviarlo mientras el hackatón siga abierto" y pide 3 campos: **product** (URL → https://al-corriente-theta.vercel.app; no hace falta app de teléfono, una web sirve), **demo** (URL → link del video ≤3 min, p. ej. YouTube no listado o Drive público) e **Instrucciones para probarlo** (opcional → usuario/contraseña de prueba y pasos). Descripción y demás datos van en "Editar".
 Antes era: las reglas dicen un solo envío por proyecto (el FAQ dice que se puede editar hasta el cierre, pero no arriesgar). Tener a la mano antes: link demo, video, descripción, instrucciones + credenciales de prueba, declaración de terceros, repo con acceso.
 
 ## 🗺️ Hoja de ruta (después del hackatón)

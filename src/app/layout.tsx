@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.APP_URL ?? "https://abona-theta.vercel.app"),
+  metadataBase: new URL(process.env.APP_URL ?? "https://al-corriente-theta.vercel.app"),
   applicationName: "Al Corriente",
   openGraph: {
     type: "website",
