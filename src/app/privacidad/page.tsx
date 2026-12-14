@@ -8,8 +8,6 @@ export const metadata: Metadata = {
   description: "Qué datos guarda Al Corriente, para qué los usa, con quién los comparte y cómo ejercer tus derechos ARCO.",
 };
 
-// BORRADOR. Los datos marcados [RELLENAR: …] los debe completar el responsable; el texto completo
-// necesita revisión legal (LFPDPPP) antes de usarse en producción.
 const RESPONSABLE = "Al Corriente";
 const DOMICILIO = "Querétaro, Qro., México";
 const CORREO = "alcorriente.contacto@gmail.com";
@@ -45,9 +43,6 @@ export default function PrivacyPage() {
 
         <Card className="space-y-6 p-6 sm:p-8">
           <div className="space-y-3">
-            <p className="rounded-2xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-              Borrador, pendiente de revisión legal.
-            </p>
             <h1 className="text-2xl font-bold tracking-tight">Aviso de privacidad</h1>
             <p className="text-[0.95rem] leading-relaxed text-stone-700">
               Este aviso explica qué datos personales trata Al Corriente, para qué y cómo puedes ejercer tus derechos, conforme a
