@@ -33,3 +33,6 @@ Thumbs.db
 .vscode/
 
 /src/generated/prisma
+
+# Copias de README ajenos (scripts/rivales-fetch.mjs)
+docs/rivales/raw/

@@ -11,6 +11,8 @@ Hecho: prueba real de $0.01 (QR, push, pago doble), aviso de privacidad, datos d
 2. **Video** ≤3 min (guion en `docs/council/council-report-2026-12-13.html`). Decir "le llega al celular", "se marca solo"; nada de "domiciliación".
 3. **Portal pey.build:** borrar el proyecto "Prueba", renombrar "Abona" a Al Corriente, y en "Enviar proyecto": product = URL de producción, demo = link del video, instrucciones = `docs/entrega/instrucciones.md`. Descripción y terceros en `docs/entrega/`.
 
+**Rivales:** revisión de GitHub terminada (13 dic): `docs/rivales/README.md`. 9 proyectos atacan lo mismo (QuincenaYa, Cartoncitos y Saldado son los más cercanos). Frase de la descripción ya ajustada. En el video, enseñar el calendario de abonos y el cobro que llega solo en su fecha.
+
 ## Si sobra tiempo
 - Enlace de pago de Pey (`POST /payment-link/create`, spec en https://docs.pey.mx/openapi.json).
 - Probar los botones "Abrir mi banco" antes de dejarlos.

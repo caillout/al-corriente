@@ -3,7 +3,7 @@
 **Al Corriente: tus abonos se cobran solos por CoDi. El negocio y su cliente ven la misma cuenta.**
 
 ## El problema
-Millones de compras en México se pagan en abonos. El registro es una libreta que solo ve el negocio, cada pago se discute ("yo ya te pagué") y el negocio paga a un cobrador que va casa por casa. Las apps de libreta que existen solo **anotan**: el cobro sigue siendo a mano.
+Millones de compras en México se pagan en abonos. El registro es una libreta que solo ve el negocio, cada pago se discute ("yo ya te pagué") y el negocio paga a un cobrador que va casa por casa. Otras apps anotan o cobran a mano; Al Corriente **cobra sola cada abono en su fecha**.
 
 ## Por qué CoDi
 Con SPEI quien paga inicia y el negocio concilia capturas a mano. Con CoDi **quien cobra arma el cobro** (monto y referencia "Abono 3 de 6") y quien paga solo lo aprueba en su banco, así que cada pago se concilia solo. **SPEI te paga; CoDi te deja cobrar.**
