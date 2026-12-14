@@ -20,6 +20,6 @@ Hecho: prueba real de $0.01 (QR, push, pago doble), aviso de privacidad, datos d
 
 ## Después del hackatón
 - Avisos propios de cobro (Web Push desde "Mi cuenta"); en iPhone solo si agregan la página a la pantalla de inicio.
-- Precio con interés y desglose transparente (`docs/council/council-calculadora-2026-12-13.md`).
+- Calculadora de interés en Ajustes (tasa del negocio + desglose contado/interés/total). Ojo: reglas 7 y Anexo C.1 de pey prohíben crédito no autorizado; requiere autorización escrita de pey y asesoría legal. Ver `docs/council/council-calculadora-2026-12-13.md`.
 - Varios negocios, cada uno con su propia CLABE.
 - Segundo proyecto **Recreo** (la cuenta del día de la tiendita escolar): diseñado, no iniciado. Ver `docs/council/council-segundo-proyecto-2026-12-13.md`.
