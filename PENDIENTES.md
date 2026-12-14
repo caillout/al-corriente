@@ -14,12 +14,12 @@ Repo: https://github.com/caillout/al-corriente (privado).
 6. **Portal pey.build:** borrar el proyecto "Prueba", renombrar "Abona" a Al Corriente, y en "Enviar proyecto": product = URL de producción, demo = link del video, instrucciones = `docs/entrega/instrucciones.md`. Descripción y terceros en `docs/entrega/`.
 
 ## Si sobra tiempo
-- Avisos propios de cobro (Web Push desde "Mi cuenta") y subir `PEY_PUSH_EXPIRATION_SECONDS` (hoy 1 h).
 - Enlace de pago de Pey (`POST /payment-link/create`, spec en https://docs.pey.mx/openapi.json).
 - Probar los botones "Abrir mi banco" antes de dejarlos.
 - Limpiar ramas viejas (`wip/duplicados`, `fix/cobros-duplicados`, `worktree-agent-*`) y la base local `abona_wt_test`.
 
 ## Después del hackatón
+- Avisos propios de cobro (Web Push desde "Mi cuenta"); en iPhone solo si agregan la página a la pantalla de inicio.
 - Precio con interés y desglose transparente (`docs/council/council-calculadora-2026-12-13.md`).
 - Varios negocios, cada uno con su propia CLABE.
 - Segundo proyecto **Recreo** (la cuenta del día de la tiendita escolar): diseñado, no iniciado. Ver `docs/council/council-segundo-proyecto-2026-12-13.md`.
