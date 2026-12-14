@@ -34,7 +34,8 @@ Thumbs.db
 
 /src/generated/prisma
 
-# Reporte de rivales y guía de Recreo: solo locales, no se suben
+# Reporte de rivales, consejos y guía de Recreo: solo locales, no se suben
+docs/council/
 docs/rivales/
 scripts/rivales-fetch.mjs
 README-recreo.md
