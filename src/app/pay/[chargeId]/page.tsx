@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
 import { QrImage } from "@/components/qr-image";
-import { Card, Chip, IconBadge, Logo, NoCreditNote, PeyFooter, PhoneBellIcon, Skeleton, Steps } from "@/components/ui";
+import { Card, Chip, IconBadge, Logo, NoCreditNote, PeyFooter, PrivacyLink, PhoneBellIcon, Skeleton, Steps } from "@/components/ui";
 import { getPublicCharge } from "@/lib/queries";
 import { reconcilePendingCharges } from "@/lib/charges";
 import { daysFromToday, money, shortDate, time } from "@/lib/format";
@@ -27,6 +27,7 @@ export default function PayPage({ params }: PageProps<"/pay/[chargeId]">) {
             Cobro generado con <Logo size="sm" />
           </span>
           <PeyFooter />
+          <PrivacyLink />
         </footer>
       </div>
     </div>

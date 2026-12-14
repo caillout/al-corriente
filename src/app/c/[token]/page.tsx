@@ -6,7 +6,7 @@ import { AccountPayActions } from "@/components/account-pay-actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PaidCelebration } from "@/components/celebration";
 import { QrImage } from "@/components/qr-image";
-import { Card, Chip, Logo, NoCreditNote, PeyFooter, ProgressBar, Skeleton, Steps, cx } from "@/components/ui";
+import { Card, Chip, Logo, NoCreditNote, PeyFooter, PrivacyLink, ProgressBar, Skeleton, Steps, cx } from "@/components/ui";
 import { expireStaleCharges } from "@/lib/charges";
 import { getCustomerAccount } from "@/lib/queries";
 import { FREQUENCY_LABEL, daysFromToday, money, moneyShort, shortDate, startOfTodayMX, time, toCents } from "@/lib/format";
@@ -33,6 +33,7 @@ export default function AccountPage({ params }: PageProps<"/c/[token]">) {
             Libreta compartida con <Logo size="sm" />
           </span>
           <PeyFooter />
+          <PrivacyLink />
         </footer>
       </div>
     </div>

@@ -1,4 +1,5 @@
 // Piezas visuales compartidas (sirven en Server y Client Components: no usan hooks).
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -281,6 +282,18 @@ export function PeyFooter() {
     <p className="text-center text-xs leading-relaxed text-stone-500">
       Cobros con CoDi® vía Pey. Al Corriente no es un producto oficial de Pey ni de Banco de México.
     </p>
+  );
+}
+
+/** Link discreto al aviso de privacidad (/privacidad, página pública). */
+export function PrivacyLink({ className = "" }: { className?: string }) {
+  return (
+    <Link
+      href="/privacidad"
+      className={cx("text-xs text-stone-500 underline decoration-stone-300 underline-offset-2 transition hover:text-stone-800", className)}
+    >
+      Aviso de privacidad
+    </Link>
   );
 }
 
