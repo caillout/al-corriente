@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 
 // BORRADOR. Los datos marcados [RELLENAR: …] los debe completar el responsable; el texto completo
 // necesita revisión legal (LFPDPPP) antes de usarse en producción.
-const RESPONSABLE = "[RELLENAR: nombre del responsable]";
-const DOMICILIO = "[RELLENAR: domicilio]";
-const CORREO = "[RELLENAR: correo de contacto]";
-const PLAZO_CONSERVACION = "[RELLENAR: plazo de conservación]";
-const FECHA = "[RELLENAR: fecha de última actualización]";
+const RESPONSABLE = "Al Corriente";
+const DOMICILIO = "Querétaro, Qro., México";
+const CORREO = "alcorriente.contacto@gmail.com";
+const PLAZO_CONSERVACION = "hasta 12 meses después de liquidarlo";
+const FECHA = "15 de diciembre de 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -136,7 +136,7 @@ export default function PrivacyPage() {
 
           <Section title="6. Cuánto tiempo los guardamos">
             <p>
-              Guardamos los datos mientras el plan de abonos esté activo y, después, durante {PLAZO_CONSERVACION} para
+              Guardamos los datos mientras el plan de abonos esté activo y, después, {PLAZO_CONSERVACION}, para
               aclaraciones y obligaciones legales. Si el negocio elimina a un cliente, se borran también sus planes, abonos y
               cobros.
             </p>
