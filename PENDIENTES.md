@@ -8,7 +8,7 @@ Repo: https://github.com/caillout/al-corriente (privado).
 ## Para entregar
 Hecho: prueba real de $0.01 (QR, push, pago doble), aviso de privacidad, datos demo en producción, `pey-review` invitado al repo.
 1. **Usuario y contraseña de prueba** para el jurado; pegarlos en `docs/entrega/instrucciones.md` junto con el link del repo.
-2. **Video** ≤3 min (guion en `docs/council/council-report-2026-12-13.html`). Decir "le llega al celular", "se marca solo"; nada de "domiciliación".
+2. **Video** ≤3 min: cómo hacerlo (guion, voz ElevenLabs, ffmpeg) en `docs/entrega/video/README.md`. Decir "le llega al celular", "se marca solo"; nada de "domiciliación".
 3. **Portal pey.build:** borrar el proyecto "Prueba", renombrar "Abona" a Al Corriente, y en "Enviar proyecto": product = URL de producción, demo = link del video, instrucciones = `docs/entrega/instrucciones.md`. Descripción y terceros en `docs/entrega/`.
 
 ## Si sobra tiempo
