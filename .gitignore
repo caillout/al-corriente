@@ -34,5 +34,7 @@ Thumbs.db
 
 /src/generated/prisma
 
-# Copias de README ajenos (scripts/rivales-fetch.mjs)
-docs/rivales/raw/
+# Reporte de rivales y guía de Recreo: solo locales, no se suben
+docs/rivales/
+scripts/rivales-fetch.mjs
+README-recreo.md
