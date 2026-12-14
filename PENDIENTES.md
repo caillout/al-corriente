@@ -37,15 +37,30 @@ Antes era: las reglas dicen un solo envío por proyecto (el FAQ dice que se pued
 - Precio pactado por el negocio con desglose transparente (calculadora con interés). Descartada para el hackatón por el consejo 4–1; ver `docs/council/council-calculadora-2026-12-13.md`.
 - Varios negocios con su propia CLABE.
 
-## 🔄 Sesión en curso (13 dic, mañana) — para retomar si se corta
-- ✅ Logo nuevo (a + palomita) conectado: favicon, icon.svg, apple-icon, opengraph-image, manifest. Archivos en `public/brand`, script `docs/brand/generar-logo.js`. Commit local en `main` (sin push).
-- ✅ Consejo 1 (nombre/logo/idea): `docs/council/council-nombre-logo-idea-2026-12-13.html`.
-- ✅ Borradores de entrega en `docs/entrega/` (descripción, instrucciones, terceros). Falta pegar contraseña de prueba y link del repo.
-- ⚠️ Investigación: **abona.mx ya existe** (mismo nombre y giro, sin CoDi) y hay 3–5 proyectos casi iguales en el hackatón (QuincenaYa, Cartoncitos, Qadra, Al Día, Saldado). Ver `docs/council/investigacion-mercado-2026-12-13.md`.
-- ⏳ Consejo 2 (¿quedarse, reposicionar o pivotar? criterio por criterio): en curso.
-- ⏳ Agente en worktree: bugs (cobros repetidos, pago doble, rechazos) + plan nuevo, eliminar cliente, mínimo $0.01. Rama a juntar cuando termine.
-- ⏳ Agente en worktree: consejo estético + cambios de UI. Rama a juntar cuando termine.
-- Después: juntar ramas en `main`, `tsc` + `lint` + `next build`, probar, y solo entonces push (despliega a producción).
+## ▶️ RETOMAR AQUÍ (estado al detener la sesión, 13 dic)
+Todo está en commits **locales** en `main` (último: merge `e8154d1`). **Nada se ha subido**: hacer push despliega a producción.
+
+**Hecho y juntado en `main`:**
+- Marca nueva **Al Corriente** (abona.mx ya existe con el mismo nombre y giro): logo "a" con palomita, favicon, icon.svg, apple-icon, imagen para compartir (`src/app/opengraph-image.png`), manifest, títulos. Archivos en `public/brand`, script `docs/brand/generar-logo.js`.
+- Estética (rama del agente, `cb21d71`): accesibilidad, tablero vacío explicativo, página de pago más clara, **botón "Guardar QR en mi celular"** (punto 2 pedido), formularios. Consejo en `docs/council/council-estetica-2026-12-13.md`.
+- Bugs y funciones (`b2f7c31`): sin cobros repetidos (reenviar push tras 10 min), pago doble visible con "Ya lo devolví", rechazos/expirados no bloquean, **plan nuevo** (`/clientes/[id]/plan-nuevo`), **eliminar cliente**, mínimo **$0.01**. Migración nueva **`20261213230000_duplicates_cancelled`** (solo agrega: valor CANCELLED, columnas `duplicate`, `refundedAt`, índice). Probado con base local `abona_wt_test` y pey simulado (17/17); **falta prueba real con dinero**.
+- Textos de entrega en `docs/entrega/` ya con Al Corriente (descripción 495 palabras). Falta pegar contraseña de prueba y link del repo.
+- Consejos: `docs/council/council-nombre-logo-idea-*.html`, `council-pivote-*.html`, `council-segundo-proyecto-*.md`, investigación en `investigacion-mercado-2026-12-13.md`.
+
+**Primer paso al retomar:**
+1. `npx next build` en `main` (la última compilación se detuvo a medias; antes del merge de bugs sí pasaba). Si `tsc` marca la ruta `plan-nuevo`, es porque los tipos de rutas se regeneran con el build.
+2. Revisar en el navegador (`npm run dev`): detalle de cliente (tarjeta roja de pago doble, "Reenviar a las HH:MM", eliminar, plan nuevo), página de pago y cuenta del cliente.
+3. Decidir push a `main` (aplica la migración en producción vía `vercel-build`). Después: prueba real de $0.01 por QR y push, incluyendo pago doble.
+
+**Pendiente de construir (decidido por el usuario):**
+- **Avisos propios de cobro** (Web Push desde "Mi cuenta": "Te llegó un cobro de $X, vence a las HH:MM") porque el banco no siempre muestra la notificación CoDi; y subir `PEY_PUSH_EXPIRATION_SECONDS` (hoy 1 h) tras confirmar el máximo de pey.
+- **Enlace de pago de pey** (opción 4): existe `POST /payment-link/create` (página alojada por pey, CoDi y tarjeta), webhook `payment_link.status_updated`, `GET /payment-link/{id}`. Spec: https://docs.pey.mx/openapi.json.
+- **Probar botones "Abrir mi banco"** (opción 3) antes de dejarlos.
+- Instrucciones en pantalla: "abre tu app del banco → CoDi → cobros pendientes"; guía corta para activar CoDi; aviso previo por WhatsApp antes del primer cobro.
+- Aviso de privacidad (celulares de clientes).
+- Catálogo de proyectos rivales: se detuvo sin escribir archivo; rehacer si se quiere (`gh search repos "pey codi"` etc.).
+
+**Limpieza:** ramas locales `wip/duplicados`, `fix/cobros-duplicados`, `worktree-agent-*` y worktrees en `.claude/worktrees/` ya están juntadas o no se usan; borrar cuando se confirme. La base local `abona_wt_test` es de prueba.
 
 ## 💡 Segundo proyecto: "Recreo" (decidido, NO iniciado — esperar indicación)
 Diseño en `docs/council/council-segundo-proyecto-2026-12-13.md`. Modelo elegido: **la cuenta del día**.
