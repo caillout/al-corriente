@@ -5,7 +5,7 @@ import { createCustomerWithPlan, createPlanForCustomer, type FormState } from "@
 import { MAX_PAYMENTS, cashMismatch, parseMoneyInput, paymentsFit } from "@/lib/plan-rules";
 import { dueDates, splitCents, type Frequency } from "@/lib/schedule";
 import { FREQUENCY_LABEL, money, shortDate } from "@/lib/format";
-import { Card, Field, NoCreditNote, Spinner, btn, cx, inputClass, optionCard } from "@/components/ui";
+import { Card, Field, NoCreditNote, PrivacyLink, Spinner, btn, cx, inputClass, optionCard } from "@/components/ui";
 import type { ReactNode } from "react";
 
 function StepTitle({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
@@ -104,6 +104,9 @@ export function NewCustomerForm({ today, customer }: { today: string; customer?:
               <span className="text-[0.95rem] text-stone-800">Mi cliente aceptó recibir sus cobros por CoDi en este celular</span>
             </label>
             {fe.consent && <p className="text-sm font-medium text-rose-700">{fe.consent}</p>}
+            <p className="px-1 text-xs text-stone-500">
+              Sus datos se usan solo para registrar el plan y cobrarle por CoDi. <PrivacyLink />
+            </p>
           </div>
         </Card>
       )}

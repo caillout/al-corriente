@@ -3,7 +3,7 @@ import { SESSION_COOKIE, gateEnabled, verifySessionToken } from "@/lib/session";
 
 // Protege las páginas del negocio y sus rutas API (generar cobros, registrar CLABE).
 // Quedan públicas: /pay/* y /c/* (cliente final, solo con link privado), /api/webhooks/* (firma de Pey),
-// /api/cron/* (CRON_SECRET) y /login.
+// /api/cron/* (CRON_SECRET), /login y /privacidad (aviso de privacidad).
 export function proxy(request: NextRequest) {
   if (!gateEnabled()) return NextResponse.next();
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -23,6 +23,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/webhooks|api/cron|pay|c/|login|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt|webmanifest)$).*)",
+    "/((?!api/webhooks|api/cron|pay|c/|login|privacidad|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt|webmanifest)$).*)",
   ],
 };

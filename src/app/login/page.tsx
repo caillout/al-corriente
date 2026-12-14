@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/login-form";
-import { Card, Logo, PeyFooter, Skeleton, btn } from "@/components/ui";
+import { Card, Logo, PeyFooter, PrivacyLink, Skeleton, btn } from "@/components/ui";
 import { gateEnabled } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -20,7 +20,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <LoginBody searchParams={searchParams} />
         </Suspense>
       </Card>
-      <PeyFooter />
+      <div className="flex flex-col items-center gap-2">
+        <PeyFooter />
+        <PrivacyLink />
+      </div>
     </div>
   );
 }
