@@ -1,7 +1,7 @@
 # Instrucciones para probar Al Corriente (≤ 1000 palabras)
 
 **Demo:** https://al-corriente-theta.vercel.app
-**Contraseña del negocio de prueba (Mueblería López):** `[PEGAR AQUÍ LA CONTRASEÑA DE PRUEBA]`
+**Contraseña del negocio de prueba (Mueblería López):** `tamal-colibri-593`
 No hace falta instalar nada: es una web que funciona en el celular y en la computadora.
 
 ## Prueba rápida (2 minutos): paga un abono de $0.01 desde tu propio celular
@@ -35,7 +35,7 @@ En el detalle del cliente pulsa **"Adelantar al siguiente vencimiento"**. Simula
 - Webhook en `/api/webhooks/pey` con verificación de firma (Standard Webhooks) e idempotencia.
 - Respaldo con `GET /transaction/{id}`: si un webhook no llega, Al Corriente consulta a pey antes de dar el cobro por vencido.
 - Cron diario `/api/cron/cobros` protegido con secreto.
-- Repositorio: `[LINK AL REPO]` (acceso de lectura para `pey-review`).
+- Repositorio: https://github.com/caillout/al-corriente (`pey-review` ya está invitado).
 
 ## Notas
 - La demo cobra a la cuenta de prueba de pey porque la activación de la CLABE propia tarda 5 días hábiles.
