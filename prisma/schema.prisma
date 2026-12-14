@@ -8,7 +8,7 @@ datasource db {
 }
 
 // Un negocio que cobra abonos. Su CLABE se registra en Pey (POST /bank-account)
-// y cada cobro se liquida directo en esa cuenta: Abona nunca toca el dinero.
+// y cada cobro se liquida directo en esa cuenta: Al Corriente nunca toca el dinero.
 model Business {
   id                 String     @id @default(cuid())
   name               String

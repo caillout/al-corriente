@@ -3,7 +3,7 @@
 // el candado se apaga.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const SESSION_COOKIE = "abona_session";
+export const SESSION_COOKIE = "alcorriente_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 días
 
 export function gateEnabled(): boolean {

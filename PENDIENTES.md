@@ -1,4 +1,4 @@
-# Abona: qué falta (actualizado 13 dic 2026, ~04:00 CDMX)
+# Al Corriente: qué falta (actualizado 13 dic 2026, ~04:00 CDMX)
 
 **Cierre: 15 dic 2026, 23:59 CDMX en https://pey.build. Meta: entregar antes de las 20:00.**
 Producción: https://abona-theta.vercel.app (se despliega solo con cada push a `main`).
