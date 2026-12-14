@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteCustomer, markDuplicateRefunded, type SimpleState } from "@/lib/actions";
-import { Spinner, btn, cx } from "@/components/ui";
+import { Spinner, btn, btnBase, cx } from "@/components/ui";
 
 /** "Ya lo devolví": marca un pago doble como devuelto (con confirmación en dos pasos). */
 export function RefundButton({ chargeId, amountLabel }: { chargeId: string; amountLabel: string }) {
@@ -11,7 +11,7 @@ export function RefundButton({ chargeId, amountLabel }: { chargeId: string; amou
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className={cx(btn.secondary, "w-full ring-rose-300")}>
+      <button type="button" onClick={() => setConfirming(true)} className={cx(btnBase, "w-full rounded-2xl bg-white px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-300 hover:bg-rose-50")}>
         Ya lo devolví
       </button>
     );

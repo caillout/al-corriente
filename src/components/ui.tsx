@@ -142,7 +142,7 @@ export function Avatar({ name, className = "" }: { name: string; className?: str
 }
 
 // Todos los botones miden al menos 44 px de alto (dedo de adulto mayor) y tienen foco visible.
-const btnBase =
+export const btnBase =
   "inline-flex min-h-11 select-none items-center justify-center gap-2 text-center font-semibold transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
 export const btn = {
